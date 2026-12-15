@@ -3289,8 +3289,8 @@ function loadWorldMap(containerId = 'world-map-container', opts = {}) {
     // Same rule as the header counter and country cards (flag, half marathon, parkrun, tourism)
     await loadRegionsAndCountries();
     await loadAllStats();
-    // opts.noData: draw the map with no country painted (used by tabs that have no data yet)
-    (opts.noData ? [] : (countriesCache || []).filter(isCountryVisited)).forEach(c => {
+    // opts.countryIds: paint only these countries (used by the Marathons tab) instead of the general visited rule
+    (opts.countryIds ? (countriesCache || []).filter(c => opts.countryIds.has(c.id)) : (countriesCache || []).filter(isCountryVisited)).forEach(c => {
       let id = c.map_id ? String(c.map_id).padStart(3, '0') : null;
       if (!id) {
         const hardcoded = { 'australia': '036', 'brazil': '076', 'united states': '840', 'united kingdom': '826' };
@@ -3543,19 +3543,70 @@ async function loadHMMap() {
 }
 
 // ════════════════════════════════════════
-// MARATHONS TAB (layout only — data wiring comes later)
+// MARATHONS (tables: marathon_races, marathon_results)
 // ════════════════════════════════════════
-// Each entry: { name, lat, lng, status: 'done' | 'upcoming', date, time, pace, city, country }
-let marathonsData = [];
+let marathonsRows = [];            // one row per registered race
+let marathonsSetupMissing = false; // true until marathon_setup.sql has been run
+let marathonsFilters = { country: '', city: '', status: '' };
+let marathonsCitiesCache = null;   // all cities, for the "new marathon" form
+const MARATHON_KM = 42;
 
-function renderMarathonsTab(content) {
-  const total = (countriesCache || []).length;
+async function loadMarathons() {
+  await loadRegionsAndCountries();
+  const { data: races, error } = await sb.from('marathon_races')
+    .select('*, cities(id, name, state, latitude, longitude, country_id, countries(id, name, flag_emoji))')
+    .order('name');
+  if (error) {
+    console.warn('[Marathons] marathon_races not available:', error.message);
+    marathonsSetupMissing = true; marathonsRows = []; return marathonsRows;
+  }
+  marathonsSetupMissing = false;
+
+  const ids = (races || []).map(r => r.id);
+  let results = [];
+  if (ids.length) {
+    const { data: res } = await sb.from('marathon_results').select('*').in('race_id', ids).order('run_date', { ascending: false });
+    results = res || [];
+  }
+  const best = {};                                    // most recent result per race
+  results.forEach(r => { if (!best[r.race_id]) best[r.race_id] = r; });
+
+  marathonsRows = (races || []).map(race => {
+    const city = race.cities || {}, country = city.countries || {};
+    return {
+      race, result: best[race.id] || {}, done: !!best[race.id],
+      cityId: city.id, cityName: city.name || '', stateName: city.state || '',
+      lat: city.latitude, lng: city.longitude,
+      countryId: country.id, countryName: country.name || '', countryFlag: country.flag_emoji || ''
+    };
+  });
+  return marathonsRows;
+}
+
+function marathonSummary() {
+  const done = marathonsRows.filter(r => r.done);
+  return {
+    total: marathonsRows.length,
+    done: done.length,
+    upcoming: marathonsRows.length - done.length,
+    countryIds: new Set(done.map(r => r.countryId).filter(Boolean))
+  };
+}
+
+function updateMarathonBanner() {
+  const sm = marathonSummary();
+  const d = document.getElementById('mar-goal-done'), t = document.getElementById('mar-goal-total');
+  if (d) d.textContent = sm.countryIds.size;
+  if (t) t.textContent = (countriesCache || []).length || '—';
+}
+
+async function renderMarathonsTab(content) {
   content.innerHTML = `
     <div class="mar-goal">
       <div class="mar-goal-eyebrow">🏁 The Mission</div>
       <div class="mar-goal-title">One marathon in <span>every country</span> on Earth.</div>
       <div class="mar-goal-text">42.195 kilometres, one flag at a time. Every country is a new start line, a new finish line and a story worth running for — until the whole world is covered.</div>
-      <div class="mar-goal-pill"><b>0</b> of <b style="color:var(--text)">${total || '—'}</b> countries completed</div>
+      <div class="mar-goal-pill"><b id="mar-goal-done">0</b> of <b id="mar-goal-total" style="color:var(--text)">${(countriesCache || []).length || '—'}</b> countries completed</div>
     </div>
     <div class="mar-subtabs">
       <button class="mar-sub-tab active" data-sub="countries" onclick="setMarathonsSub('countries')">🌍 Countries</button>
@@ -3563,7 +3614,18 @@ function renderMarathonsTab(content) {
       <button class="mar-sub-tab" data-sub="all" onclick="setMarathonsSub('all')">📋 All Marathons</button>
     </div>
     <div id="marathons-subcontent" style="display:flex;flex-direction:column;gap:10px;"></div>`;
+  await loadMarathons();
+  updateMarathonBanner();
   setMarathonsSub('countries');
+}
+
+// Reload data after saving a race/result and redraw whatever is on screen
+async function refreshMarathons() {
+  await loadMarathons();
+  updateMarathonBanner();
+  const active = document.querySelector('.mar-sub-tab.active');
+  if (active) setMarathonsSub(active.dataset.sub);
+  loadHeaderStats();
 }
 
 function setMarathonsSub(sub) {
@@ -3581,7 +3643,7 @@ function setMarathonsSub(sub) {
       <div style="display:flex;align-items:center;gap:16px;font-size:12px;color:var(--muted);">
         ${sq('#16a34a', 'Marathon completed')}${sq('#e1e0d9', 'Not yet', true)}
       </div>`;
-    loadWorldMap('mar-world-map-container', { noData: true });
+    loadWorldMap('mar-world-map-container', { countryIds: marathonSummary().countryIds });
 
   } else if (sub === 'map') {
     area.innerHTML = `
@@ -3594,32 +3656,11 @@ function setMarathonsSub(sub) {
     loadMarathonsMap();
 
   } else {
-    const th = (label, align) => `<th style="text-align:${align || 'center'};padding:10px 14px;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.4px;color:var(--muted);border-bottom:2px solid var(--border);">${label}</th>`;
-    area.innerHTML = `
-      <div class="hm-stats-grid">
-        <div class="hm-stat-box"><div class="hm-stat-value">0</div><div class="hm-stat-label">Total Marathons</div></div>
-        <div class="hm-stat-box"><div class="hm-stat-value" style="color:var(--green)">0</div><div class="hm-stat-label">Completed</div></div>
-        <div class="hm-stat-box"><div class="hm-stat-value" style="color:#8b5cf6">0</div><div class="hm-stat-label">Upcoming</div></div>
-        <div class="hm-stat-box"><div class="hm-stat-value hm-stat-green">0</div><div class="hm-stat-label">Countries</div></div>
-      </div>
-      <div class="pk-filters">
-        <select class="pk-filter-select"><option>All Countries</option></select>
-        <select class="pk-filter-select"><option>All Cities</option></select>
-        <select class="pk-filter-select"><option>All Statuses</option><option>✓ Completed only</option><option>○ Upcoming only</option></select>
-      </div>
-      <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;overflow-x:auto;box-shadow:var(--shadow);">
-        <table style="width:100%;border-collapse:collapse;font-size:14px;">
-          <thead><tr style="background:var(--bg);">
-            ${th('Marathon', 'left')}${th('Country')}${th('City')}${th('Date')}${th('Time')}${th('Pace')}${th('Status')}
-          </tr></thead>
-          <tbody><tr><td colspan="7" style="padding:40px 14px;text-align:center;color:var(--muted);font-size:13px;">
-            <div style="font-size:28px;margin-bottom:6px;">🏁</div>No marathons registered yet.
-          </td></tr></tbody>
-        </table>
-      </div>`;
+    renderMarathonsAll(area);
   }
 }
 
+// ── Map with pins (green = done, purple = still to run) ──
 async function loadMarathonsMap() {
   const container = document.getElementById('mar-map-container');
   if (!container) return;
@@ -3639,6 +3680,19 @@ async function loadMarathonsMap() {
     });
   }
 
+  // Fill in coordinates for cities that don't have them yet (same Wikipedia lookup the city page uses)
+  const missing = [...new Map(marathonsRows.filter(r => r.lat == null && r.cityId).map(r => [r.cityId, r])).values()];
+  for (const r of missing) {
+    try {
+      const w = await fetchWikiCityData(r.cityName, r.countryName, r.stateName);
+      if (w && w.latitude != null) {
+        await sb.from('cities').update({ latitude: w.latitude, longitude: w.longitude }).eq('id', r.cityId);
+        marathonsRows.filter(x => x.cityId === r.cityId).forEach(x => { x.lat = w.latitude; x.lng = w.longitude; });
+      }
+    } catch (e) {}
+  }
+  if (!document.getElementById('mar-map-container')) return;   // user left the tab meanwhile
+
   container.innerHTML = '';
   const map = L.map(container, { center: [20, 10], zoom: 2, minZoom: 2, maxZoom: 14 });
   container._leaflet_map = map;
@@ -3655,15 +3709,341 @@ async function loadMarathonsMap() {
   });
   const icons = { done: pin('#22c55e'), upcoming: pin('#8b5cf6') };
 
-  marathonsData.filter(m => m.lat != null && m.lng != null).forEach(m => {
-    const popup = `<div style="min-width:180px;font-family:-apple-system,sans-serif;">
-      <div style="font-size:14px;font-weight:800;color:#1a1a1a;">🏁 ${m.name}</div>
-      <div style="font-size:12px;color:#888;margin-top:2px;">${[m.city, m.country].filter(Boolean).join(', ')}</div>
-      ${m.date ? `<div style="font-size:12px;color:#888;margin-top:4px;">📅 ${m.date}</div>` : ''}
-      ${m.time ? `<div style="font-family:monospace;font-size:13px;color:#22c55e;font-weight:700;margin-top:4px;">${m.time}${m.pace ? ' · ' + m.pace + '/km' : ''}</div>` : ''}
-    </div>`;
-    L.marker([m.lat, m.lng], { icon: icons[m.status] || icons.upcoming }).addTo(map).bindPopup(popup, { maxWidth: 260 });
+  marathonsRows.filter(r => r.lat != null && r.lng != null).forEach(r => {
+    const where = [r.cityName, r.countryName].filter(Boolean).join(', ');
+    const body = r.done
+      ? `<div style="font-size:12px;color:#888;margin-top:4px;">📅 ${formatDate(r.result.run_date)}</div>
+         <div style="font-family:monospace;font-size:13px;color:#22c55e;font-weight:700;margin-top:4px;">${r.result.finish_time}${r.result.pace ? ' · ' + r.result.pace + '/km' : ''}</div>`
+      : `<div style="font-size:12px;color:#8b5cf6;margin-top:4px;">${r.race.race_date ? '📅 ' + formatDate(r.race.race_date) : 'Still to run'}</div>`;
+    L.marker([r.lat, r.lng], { icon: r.done ? icons.done : icons.upcoming }).addTo(map).bindPopup(
+      `<div style="min-width:180px;font-family:-apple-system,sans-serif;">
+        <div style="font-size:14px;font-weight:800;color:#1a1a1a;">🏁 ${toTitleCase(r.race.name)}</div>
+        <div style="font-size:12px;color:#888;margin-top:2px;">${where}</div>${body}</div>`, { maxWidth: 260 });
   });
+}
+
+// ── All Marathons ──
+function renderMarathonsAll(area) {
+  if (marathonsSetupMissing) {
+    area.innerHTML = `<div class="empty-state"><div class="es-icon">🛠️</div>
+      <div class="es-text">The marathon tables don't exist yet.<br>Run <b>marathon_setup.sql</b> in the Supabase SQL Editor, then reload.</div></div>`;
+    return;
+  }
+  area.innerHTML = `
+    <div class="admin-only" style="display:flex;justify-content:flex-end;">
+      <button class="action-btn" style="background:var(--run);" onclick="openMarathonRaceForm()">+ New Marathon</button>
+    </div>
+    <div id="mar-stats-panel"></div>
+    <div class="pk-filters" id="mar-filters-bar"></div>
+    <div id="mar-table-container"></div>`;
+  renderMarathonStats();
+  renderMarathonFilters();
+  applyMarathonFilters();
+}
+
+function renderMarathonStats() {
+  const panel = document.getElementById('mar-stats-panel');
+  if (!panel) return;
+  const sm = marathonSummary();
+  const toSecs = t => { if (!t) return Infinity; const p = t.split(':').map(Number); return p.length === 3 ? p[0]*3600+p[1]*60+p[2] : p[0]*60+p[1]; };
+  let bestRow = null;
+  marathonsRows.filter(r => r.done).forEach(r => { if (!bestRow || toSecs(r.result.finish_time) < toSecs(bestRow.result.finish_time)) bestRow = r; });
+  panel.innerHTML = `
+    <div class="hm-stats-grid">
+      <div class="hm-stat-box"><div class="hm-stat-value">${sm.total}</div><div class="hm-stat-label">Total Marathons</div></div>
+      <div class="hm-stat-box"><div class="hm-stat-value" style="color:var(--green)">${sm.done}</div><div class="hm-stat-label">Completed</div></div>
+      <div class="hm-stat-box"><div class="hm-stat-value" style="color:#8b5cf6">${sm.upcoming}</div><div class="hm-stat-label">Upcoming</div></div>
+      <div class="hm-stat-box"><div class="hm-stat-value hm-stat-green">${sm.countryIds.size}</div><div class="hm-stat-label">Countries</div></div>
+    </div>
+    ${bestRow ? `<div class="hm-stat-box" style="border-left:4px solid var(--green);margin-bottom:20px;text-align:left;">
+      <div class="pk-mini-table-title" style="margin-bottom:10px">🏆 Best Time</div>
+      <div style="font-family:'Barlow Condensed',sans-serif;font-size:28px;font-weight:700;color:var(--green)">${bestRow.result.finish_time}</div>
+      <div style="font-size:13px;color:var(--muted);margin-top:4px">Pace: <b style="color:var(--text)">${bestRow.result.pace || '–'}</b> · ${formatDate(bestRow.result.run_date)}</div>
+      <div style="font-size:12px;color:var(--muted);margin-top:2px">${toTitleCase(bestRow.race.name)} · ${bestRow.cityName}, ${bestRow.countryName}</div>
+    </div>` : ''}`;
+}
+
+function renderMarathonFilters() {
+  const el = document.getElementById('mar-filters-bar');
+  if (!el) return;
+  const countries = [...new Set(marathonsRows.map(r => r.countryName).filter(Boolean))].sort();
+  const cities    = [...new Set(marathonsRows.map(r => r.cityName).filter(Boolean))].sort();
+  const f = marathonsFilters;
+  const opts = (list, cur) => list.map(c => `<option value="${c}" ${cur === c ? 'selected' : ''}>${c}</option>`).join('');
+  el.innerHTML = `
+    <select class="pk-filter-select" onchange="updateMarathonFilter('country', this.value)"><option value="">All Countries</option>${opts(countries, f.country)}</select>
+    <select class="pk-filter-select" onchange="updateMarathonFilter('city', this.value)"><option value="">All Cities</option>${opts(cities, f.city)}</select>
+    <select class="pk-filter-select" onchange="updateMarathonFilter('status', this.value)">
+      <option value="">All Statuses</option>
+      <option value="done" ${f.status === 'done' ? 'selected' : ''}>✓ Completed only</option>
+      <option value="upcoming" ${f.status === 'upcoming' ? 'selected' : ''}>○ Upcoming only</option>
+    </select>
+    ${(f.country || f.city || f.status) ? `<button class="btn-cancel" style="padding:8px 14px" onclick="clearMarathonFilters()">Clear filters</button>` : ''}`;
+}
+function updateMarathonFilter(key, value) { marathonsFilters[key] = value; renderMarathonFilters(); applyMarathonFilters(); }
+function clearMarathonFilters() { marathonsFilters = { country: '', city: '', status: '' }; renderMarathonFilters(); applyMarathonFilters(); }
+
+function applyMarathonFilters() {
+  const f = marathonsFilters;
+  let rows = marathonsRows;
+  if (f.country) rows = rows.filter(r => r.countryName === f.country);
+  if (f.city)    rows = rows.filter(r => r.cityName === f.city);
+  if (f.status === 'done')     rows = rows.filter(r => r.done);
+  if (f.status === 'upcoming') rows = rows.filter(r => !r.done);
+  renderMarathonTableHTML(rows);
+}
+
+function renderMarathonTableHTML(rows) {
+  const container = document.getElementById('mar-table-container');
+  if (!container) return;
+  if (!marathonsRows.length) {
+    container.innerHTML = '<div class="empty-state"><div class="es-icon">🏁</div><div class="es-text">No marathons registered yet.</div></div>';
+    return;
+  }
+  if (!rows.length) {
+    container.innerHTML = '<div class="empty-state"><div class="es-icon">🔍</div><div class="es-text">No marathons match the selected filters.</div></div>';
+    return;
+  }
+
+  const sorted = [
+    ...rows.filter(r => r.done).sort((a, b) => (b.result.run_date || '').localeCompare(a.result.run_date || '')),
+    ...rows.filter(r => !r.done).sort((a, b) => (a.race.race_date || '9999').localeCompare(b.race.race_date || '9999') || a.race.name.localeCompare(b.race.name))
+  ];
+
+  const kmIdx = Array.from({ length: MARATHON_KM }, (_, i) => i + 1);
+  const blocks = [[1,5],[6,10],[11,15],[16,20],[21,25],[26,30],[31,35],[36,40],[41,42]];   // 5 km blocks
+  const bl = (a, b) => (a - 1) + '-' + (b === 42 ? '42.2' : b) + 'km';
+  const B = 'border-left:2px solid var(--border)', BR = 'border-right:2px solid var(--border)';
+  const pct = v => v != null ? parseFloat(v).toFixed(2) + '%' : '–';
+
+  const body = sorted.map(row => {
+    const r = row.result, d = row.done;
+    const splits = kmIdx.map(i => r['km' + i + '_time']);
+    const ext = d ? getHMKmExtremes(splits) : { fastestIdx: null, slowestIdx: null };
+    const dot = d ? '<span class="hm-status-dot hm-status-done"></span>'
+                  : '<span class="hm-status-dot" style="background:#8b5cf6"></span>';
+    const dateCell = d ? formatDate(r.run_date)
+      : (row.race.race_date ? '<span style="color:#8b5cf6">' + formatDate(row.race.race_date) + '</span>' : '–');
+    return '<tr class="' + (d ? 'hm-done' : 'hm-pending') + '">'
+      + '<td>' + dot + '</td>'
+      + '<td class="hm-name">' + toTitleCase(row.race.name) + '</td>'
+      + '<td class="hm-state">' + (row.stateName || '–') + '</td>'
+      + '<td class="hm-cityname">' + toTitleCase(row.cityName || '–') + '</td>'
+      + '<td>' + (row.countryFlag || '') + ' ' + (row.countryName || '–') + '</td>'
+      + '<td>' + dateCell + '</td>'
+      + '<td class="hm-time" style="' + B + '">' + (d ? r.finish_time : '–') + '</td>'
+      + '<td>' + (d ? (r.pace || '–') : '–') + '</td>'
+      + '<td style="' + BR + '">' + (d && r.elevation_m != null ? r.elevation_m + 'm' : '–') + '</td>'
+      + kmIdx.map((n, i) => '<td class="' + hmKmCellClass(i, ext) + '">' + (d ? (r['km' + n + '_time'] || '–') : '–') + '</td>').join('')
+      + blocks.map((b, i) => '<td style="' + (i === 0 ? B + ';' : '') + 'font-weight:700;color:#555">' + (d ? sumKmSplits(r, b[0], b[1]) : '–') + '</td>').join('')
+      + '<td style="font-weight:800;color:#1d4ed8;' + B + '">' + (d ? sumKmSplits(r, 1, 21) : '–') + '</td>'
+      + '<td style="font-weight:800;color:#1d4ed8;' + BR + '">' + (d ? sumKmSplits(r, 22, 42) : '–') + '</td>'
+      + '<td style="' + B + '">' + (d ? (r.total_runners ?? '–') : '–') + '</td>'
+      + '<td>' + (d ? (r.my_position ?? '–') : '–') + '</td>'
+      + '<td style="' + BR + '">' + (d ? pct(r.my_position_pct) : '–') + '</td>'
+      + '<td style="' + B + '">' + (d ? (r.total_men ?? '–') : '–') + '</td>'
+      + '<td>' + (d ? (r.my_position_men ?? '–') : '–') + '</td>'
+      + '<td style="' + BR + '">' + (d ? pct(r.my_position_men_pct) : '–') + '</td>'
+      + '<td style="' + B + '">' + (d ? (r.age_category || '–') : '–') + '</td>'
+      + '<td>' + (d ? (r.total_age_category ?? '–') : '–') + '</td>'
+      + '<td>' + (d ? (r.my_position_age_category ?? '–') : '–') + '</td>'
+      + '<td style="' + BR + '">' + (d ? pct(r.my_position_age_category_pct) : '–') + '</td>'
+      + '<td>' + (d && r.age_grade != null ? parseFloat(r.age_grade).toFixed(2) + '%' : '–') + '</td>'
+      + '<td><button class="hm-add-inline admin-only" onclick="openMarathonResultForm(' + row.race.id + ')">+ Add</button></td>'
+      + '</tr>';
+  }).join('');
+
+  container.innerHTML = '<div class="hm-table-wrap"><table class="hm-table"><thead><tr>'
+    + '<th></th><th>Race</th><th>State</th><th class="hm-th-left">City</th><th class="hm-th-left">Country</th><th>Date</th>'
+    + '<th style="' + B + ';color:#b45309">Time</th><th style="color:#b45309">Pace</th><th style="color:#b45309;' + BR + '">Elev.</th>'
+    + kmIdx.map(n => '<th>km' + n + '</th>').join('')
+    + blocks.map((b, i) => '<th style="' + (i === 0 ? B + ';' : '') + 'color:var(--blue)">' + bl(b[0], b[1]) + '</th>').join('')
+    + '<th style="' + B + ';color:#1d4ed8;font-weight:800">1st half</th><th style="color:#1d4ed8;font-weight:800;' + BR + '">2nd half</th>'
+    + '<th style="' + B + ';color:#7c3aed">Runners</th><th style="color:#7c3aed">Pos</th><th style="color:#7c3aed;' + BR + '">Top%</th>'
+    + '<th style="' + B + ';color:#0d9488">Men</th><th style="color:#0d9488">Pos ♂</th><th style="color:#0d9488;' + BR + '">Top% ♂</th>'
+    + '<th style="' + B + ';color:#ea580c">Cat</th><th style="color:#ea580c">Cat Size</th><th style="color:#ea580c">Pos Cat</th><th style="color:#ea580c;' + BR + '">Top% Cat</th>'
+    + '<th style="color:#555">Age Grade</th><th></th>'
+    + '</tr></thead><tbody>' + body + '</tbody></table></div>';
+}
+
+// ── Form: new marathon ──
+async function openMarathonRaceForm() {
+  await loadRegionsAndCountries();
+  if (!marathonsCitiesCache) {
+    const { data } = await sb.from('cities').select('id, name, state, country_id').order('name');
+    marathonsCitiesCache = data || [];
+  }
+  const used = new Set(marathonsCitiesCache.map(c => c.country_id));
+  const countryOpts = (countriesCache || []).filter(c => used.has(c.id))
+    .map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+  showModal(`
+    <div class="modal-header">
+      <div class="modal-title">🏁 Add Marathon</div>
+      <button class="modal-close" onclick="closeModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <div id="marrace-form-error"></div>
+      <div class="form-group">
+        <label class="form-label">Marathon Name</label>
+        <input class="form-input" id="marrace-name" placeholder="e.g. Gold Coast Marathon" autofocus>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Country</label>
+          <select class="form-input" id="marrace-country" onchange="fillMarathonCities()">
+            <option value="">Select a country…</option>${countryOpts}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">City</label>
+          <select class="form-input" id="marrace-city"><option value="">Select a country first</option></select>
+        </div>
+      </div>
+      <div style="font-size:12px;color:var(--muted);margin:-4px 0 12px;">City not listed? Add it first from the country page (+ Add City), then come back.</div>
+      <div class="form-group">
+        <label class="form-label">Planned Date <span class="optional">(optional — for marathons still to run)</span></label>
+        <input class="form-input" id="marrace-date" type="date">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" id="marrace-save-btn" onclick="submitMarathonRaceForm()" style="background:var(--run)">Save Marathon</button>
+    </div>`);
+}
+
+function fillMarathonCities() {
+  const cid = parseInt(document.getElementById('marrace-country').value);
+  const sel = document.getElementById('marrace-city');
+  const list = (marathonsCitiesCache || []).filter(c => c.country_id === cid);
+  sel.innerHTML = list.length
+    ? '<option value="">Select a city…</option>' + list.map(c => `<option value="${c.id}">${c.name}${c.state ? ' · ' + c.state : ''}</option>`).join('')
+    : '<option value="">Select a country first</option>';
+}
+
+async function submitMarathonRaceForm() {
+  const rawName = document.getElementById('marrace-name').value.trim();
+  const name = rawName.replace(/\w\S*/g, w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
+  const cityId = parseInt(document.getElementById('marrace-city').value);
+  const date = document.getElementById('marrace-date').value || null;
+  const errorEl = document.getElementById('marrace-form-error');
+  const btn = document.getElementById('marrace-save-btn');
+  if (!name)   { errorEl.innerHTML = '<div class="form-error">Marathon name is required.</div>'; return; }
+  if (!cityId) { errorEl.innerHTML = '<div class="form-error">Select a country and a city.</div>'; return; }
+  btn.disabled = true; btn.textContent = 'Saving...';
+  const { error } = await sb.from('marathon_races').insert({ city_id: cityId, name, race_date: date });
+  if (error) {
+    errorEl.innerHTML = '<div class="form-error">Error: ' + error.message + '</div>';
+    btn.disabled = false; btn.textContent = 'Save Marathon'; return;
+  }
+  closeModal();
+  refreshMarathons();
+}
+
+// ── Form: add result ──
+function calcMarathonPace() {
+  const timeStr = document.getElementById('mr-time').value.trim();
+  const paceEl = document.getElementById('mr-pace');
+  const m3 = timeStr.match(/^(\d+):(\d{2}):(\d{2})$/), m2 = timeStr.match(/^(\d+):(\d{2})$/);
+  let total = null;
+  if (m3) total = parseInt(m3[1])*3600 + parseInt(m3[2])*60 + parseInt(m3[3]);
+  else if (m2) total = parseInt(m2[1])*60 + parseInt(m2[2]);
+  if (!total) { paceEl.value = ''; return; }
+  const p = total / 42.195;
+  let min = Math.floor(p / 60), sec = Math.round(p % 60);
+  if (sec === 60) { min += 1; sec = 0; }
+  paceEl.value = min + ':' + (sec < 10 ? '0' : '') + sec;
+}
+
+function openMarathonResultForm(raceId) {
+  const row = marathonsRows.find(r => r.race.id === raceId);
+  const race = row ? row.race : { name: 'Race #' + raceId };
+  const splitInputs = Array.from({ length: MARATHON_KM }, (_, i) => i + 1).map(n =>
+    `<div style="text-align:center"><div style="font-size:10px;color:var(--muted);margin-bottom:3px">km${n}</div><input class="form-input" id="mr-km${n}" placeholder="5:10" maxlength="7" oninput="maskTimeHM(this)" style="padding:8px 4px;text-align:center;font-size:12px"></div>`
+  ).join('');
+  const pctField = (totalId, posId, pctId) => `
+    <div class="form-row-3">
+      <div class="form-group"><label class="form-label">${totalId.label}</label>
+        <input class="form-input" id="${totalId.id}" type="number" oninput="calcPct('${totalId.id}','${posId}','${pctId}')"></div>
+      <div class="form-group"><label class="form-label">My Position</label>
+        <input class="form-input" id="${posId}" type="number" oninput="calcPct('${totalId.id}','${posId}','${pctId}')"></div>
+      <div class="form-group"><label class="form-label">Top % <span class="optional">(auto)</span></label>
+        <input class="form-input" id="${pctId}" type="number" step="0.01" readonly style="background:var(--bg)"></div>
+    </div>`;
+  showModal(`
+    <div class="modal-header">
+      <div class="modal-title">🏁 Add Result — ${toTitleCase(race.name)}</div>
+      <button class="modal-close" onclick="closeModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <div id="marresult-form-error"></div>
+
+      <div class="form-section-title">Basics</div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Date</label>
+          <input class="form-input" id="mr-date" type="date" value="${race.race_date || ''}"></div>
+        <div class="form-group"><label class="form-label">Time (H:MM:SS)</label>
+          <input class="form-input" id="mr-time" placeholder="3:45:30" maxlength="7" oninput="maskTimeHM(this); calcMarathonPace();"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Pace /km <span class="optional">(auto)</span></label>
+          <input class="form-input" id="mr-pace" readonly style="background:var(--bg)"></div>
+        <div class="form-group"><label class="form-label">Elevation (m) <span class="optional">(optional)</span></label>
+          <input class="form-input" id="mr-elevation" type="number" placeholder="e.g. 120"></div>
+      </div>
+
+      <div class="form-section-title">Km Splits — km 1 to 42 <span class="optional">(optional)</span></div>
+      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-bottom:12px">${splitInputs}</div>
+
+      <div class="form-section-title">Overall Field</div>
+      ${pctField({ id: 'mr-total', label: 'Total Runners' }, 'mr-pos', 'mr-pos-pct')}
+
+      <div class="form-section-title">Men's Field</div>
+      ${pctField({ id: 'mr-total-men', label: 'Total Men' }, 'mr-pos-men', 'mr-pos-men-pct')}
+
+      <div class="form-section-title">Age Category</div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Category</label>
+          <input class="form-input" id="mr-age-cat" placeholder="SM35-39" value="SM35-39"></div>
+        <div class="form-group"><label class="form-label">Age Grade % <span class="optional">(optional)</span></label>
+          <input class="form-input" id="mr-age-grade" type="number" step="0.01"></div>
+      </div>
+      ${pctField({ id: 'mr-total-cat', label: 'Total in Category' }, 'mr-pos-cat', 'mr-pos-cat-pct')}
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" id="marresult-save-btn" onclick="submitMarathonResultForm(${raceId})" style="background:var(--run)">Save Result</button>
+    </div>`);
+}
+
+async function submitMarathonResultForm(raceId) {
+  const val = id => document.getElementById(id).value.trim();
+  const numOrNull = id => { const v = val(id); return v === '' ? null : parseFloat(v); };
+  const intOrNull = id => { const v = val(id); return v === '' ? null : parseInt(v); };
+  const strOrNull = id => { const v = val(id); return v === '' ? null : v; };
+  const date = val('mr-date'), time = val('mr-time');
+  const errorEl = document.getElementById('marresult-form-error');
+  const btn = document.getElementById('marresult-save-btn');
+  if (!date || !time) { errorEl.innerHTML = '<div class="form-error">Date and Time are required.</div>'; return; }
+  btn.disabled = true; btn.textContent = 'Saving...';
+
+  const payload = {
+    race_id: raceId, run_date: date, finish_time: time,
+    pace: strOrNull('mr-pace'), elevation_m: numOrNull('mr-elevation'),
+    total_runners: intOrNull('mr-total'), my_position: intOrNull('mr-pos'), my_position_pct: numOrNull('mr-pos-pct'),
+    total_men: intOrNull('mr-total-men'), my_position_men: intOrNull('mr-pos-men'), my_position_men_pct: numOrNull('mr-pos-men-pct'),
+    age_category: strOrNull('mr-age-cat'), total_age_category: intOrNull('mr-total-cat'),
+    my_position_age_category: intOrNull('mr-pos-cat'), my_position_age_category_pct: numOrNull('mr-pos-cat-pct'),
+    age_grade: numOrNull('mr-age-grade')
+  };
+  for (let n = 1; n <= MARATHON_KM; n++) payload['km' + n + '_time'] = strOrNull('mr-km' + n);
+
+  const { error } = await sb.from('marathon_results').insert(payload);
+  if (error) {
+    errorEl.innerHTML = '<div class="form-error">Error: ' + error.message + '</div>';
+    btn.disabled = false; btn.textContent = 'Save Result'; return;
+  }
+  closeModal();
+  refreshMarathons();
 }
 
 function setHomeTab(btn, tab) {
@@ -4647,8 +5027,16 @@ async function loadHeaderStats() {
 
   const pkDoneLocIds = new Set((pkResults||[]).map(r => r.location_id));
   setStatBox('pk', (pkLocations||[]).length, pkDoneLocIds.size);
+  // Marathons (tables may not exist yet: a missing table just counts as 0)
+  const [{ data: marRaces }, { data: marResults }] = await Promise.all([
+    sb.from('marathon_races').select('id'),
+    sb.from('marathon_results').select('race_id')
+  ]);
+  const marRaceIds = new Set((marRaces || []).map(r => r.id));
+  const marDone = new Set((marResults || []).map(r => r.race_id).filter(id => marRaceIds.has(id)));
+  setStatBox('marathons', marRaceIds.size, marDone.size);
   // No data yet for these: kept at 0
-  ['marathons','utmb','other','states'].forEach(k => setStatBox(k, 0, 0));
+  ['utmb','other','states'].forEach(k => setStatBox(k, 0, 0));
 
   const hmDoneRaceIds = new Set((hmResults||[]).map(r => r.race_id));
   setStatBox('hm', (hmRaces||[]).length, hmDoneRaceIds.size);
