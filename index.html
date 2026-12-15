@@ -3548,6 +3548,7 @@ async function loadHMMap() {
 let marathonsRows = [];            // one row per registered race
 let marathonsSetupMissing = false; // true until marathon_setup.sql has been run
 let marathonsFilters = { country: '', city: '', status: '' };
+let marathonsSort = null;         // null = default order, otherwise { key, dir: 'asc' | 'desc' }
 let marathonsCitiesCache = null;   // all cities, for the "new marathon" form
 const MARATHON_KM = 42;
 
@@ -3783,6 +3784,54 @@ function renderMarathonFilters() {
 function updateMarathonFilter(key, value) { marathonsFilters[key] = value; renderMarathonFilters(); applyMarathonFilters(); }
 function clearMarathonFilters() { marathonsFilters = { country: '', city: '', status: '' }; renderMarathonFilters(); applyMarathonFilters(); }
 
+// ── Sorting: click any column title ──
+// First click uses the natural direction for that column, second reverses it, third goes back to the default order.
+function marTimeSecs(t) {
+  if (!t) return null;
+  const p = t.split(':').map(Number);
+  if (p.some(isNaN)) return null;
+  return p.length === 3 ? p[0]*3600 + p[1]*60 + p[2] : p[0]*60 + (p[1] || 0);
+}
+function marSumSecs(r, from, to) {
+  let t = 0, any = false;
+  for (let i = from; i <= to; i++) { const v = marTimeSecs(r['km' + i + '_time']); if (v != null) { t += v; any = true; } }
+  return any ? t : null;
+}
+const MAR_BLOCKS = [[1,5],[6,10],[11,15],[16,20],[21,25],[26,30],[31,35],[36,40],[41,42]];
+function marSortValue(row, key) {
+  const r = row.result, rc = row.race;
+  if (key === 'name')     return rc.name.toLowerCase();
+  if (key === 'major')    return rc.is_major ? 1 : 0;
+  if (key === 'city')     return (row.cityName || '').toLowerCase() || null;
+  if (key === 'country')  return (row.countryName || '').toLowerCase() || null;
+  if (key === 'entrants') return rc.entrants;
+  if (key === 'date')     return (row.done ? r.run_date : rc.race_date) || null;
+  if (!row.done) return null;                                   // everything below needs a result
+  if (key === 'time')     return marTimeSecs(r.finish_time);
+  if (key === 'pace')     return marTimeSecs(r.pace);
+  if (key === 'elev')     return r.elevation_m;
+  if (key === 'h1')       return marSumSecs(r, 1, 21);
+  if (key === 'h2')       return marSumSecs(r, 22, 42);
+  if (/^km\d+$/.test(key)) return marTimeSecs(r[key + '_time']);
+  if (/^b\d+$/.test(key)) { const b = MAR_BLOCKS[+key.slice(1)]; return marSumSecs(r, b[0], b[1]); }
+  const map = { runners: 'total_runners', pos: 'my_position', toppct: 'my_position_pct', men: 'total_men',
+    posmen: 'my_position_men', topmen: 'my_position_men_pct', cat: 'age_category', catsize: 'total_age_category',
+    poscat: 'my_position_age_category', topcat: 'my_position_age_category_pct', grade: 'age_grade' };
+  const v = r[map[key]];
+  return v == null ? null : (typeof v === 'string' ? v.toLowerCase() : Number(v));
+}
+// Direction used on the first click of each column
+function marFirstDir(key) {
+  if (['major', 'date', 'entrants', 'runners', 'men', 'catsize', 'grade', 'toppct', 'topmen', 'topcat'].includes(key)) return 'desc';
+  return 'asc';
+}
+function toggleMarathonSort(key) {
+  if (!marathonsSort || marathonsSort.key !== key) marathonsSort = { key, dir: marFirstDir(key) };
+  else if (marathonsSort.dir === marFirstDir(key)) marathonsSort = { key, dir: marathonsSort.dir === 'asc' ? 'desc' : 'asc' };
+  else marathonsSort = null;
+  applyMarathonFilters();
+}
+
 function applyMarathonFilters() {
   const f = marathonsFilters;
   let rows = marathonsRows;
@@ -3795,9 +3844,11 @@ function applyMarathonFilters() {
 
 // Small flag picture (emoji flags show as two letters, e.g. "TH", on Windows)
 function smallFlagImg(flagEmoji, name) {
+  const box = 'display:inline-block;width:24px;height:16px;margin-right:8px;vertical-align:middle;flex:none;';
   const iso = flagEmoji ? flagEmojiToISO(flagEmoji) : null;
-  if (!iso) return flagEmoji ? flagEmoji + ' ' : '';
-  return `<img src="https://flagcdn.com/w40/${iso}.png" srcset="https://flagcdn.com/w80/${iso}.png 2x" alt="${name || ''}" loading="lazy" style="width:20px;height:auto;border-radius:2px;vertical-align:-3px;margin-right:8px;box-shadow:0 0 0 1px rgba(0,0,0,0.08);">`;
+  if (!iso) return flagEmoji ? `<span style="${box}text-align:center;line-height:16px;">${flagEmoji}</span>` : `<span style="${box}"></span>`;
+  // Fixed 24x16 box with cover: flags of any proportion (3:2, 2:1, ...) end up the same size
+  return `<img src="https://flagcdn.com/w40/${iso}.png" srcset="https://flagcdn.com/w80/${iso}.png 2x" alt="${name || ''}" loading="lazy" style="${box}object-fit:cover;border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,0.12);">`;
 }
 
 function renderMarathonTableHTML(rows) {
@@ -3812,10 +3863,24 @@ function renderMarathonTableHTML(rows) {
     return;
   }
 
-  const sorted = [
-    ...rows.filter(r => r.done).sort((a, b) => (b.result.run_date || '').localeCompare(a.result.run_date || '')),
-    ...rows.filter(r => !r.done).sort((a, b) => (a.race.race_date || '9999').localeCompare(b.race.race_date || '9999') || a.race.name.localeCompare(b.race.name))
-  ];
+  let sorted;
+  if (marathonsSort) {
+    // Rows without a value for the chosen column always go last
+    const { key, dir } = marathonsSort, k = dir === 'asc' ? 1 : -1;
+    sorted = [...rows].sort((a, b) => {
+      const x = marSortValue(a, key), y = marSortValue(b, key);
+      if (x == null && y == null) return a.race.name.localeCompare(b.race.name);
+      if (x == null) return 1;
+      if (y == null) return -1;
+      if (x === y) return a.race.name.localeCompare(b.race.name);   // ties: always A–Z
+      return (x < y ? -1 : 1) * k;
+    });
+  } else {
+    sorted = [
+      ...rows.filter(r => r.done).sort((a, b) => (b.result.run_date || '').localeCompare(a.result.run_date || '')),
+      ...rows.filter(r => !r.done).sort((a, b) => (a.race.race_date || '9999').localeCompare(b.race.race_date || '9999') || a.race.name.localeCompare(b.race.name))
+    ];
+  }
 
   const kmIdx = Array.from({ length: MARATHON_KM }, (_, i) => i + 1);
   const blocks = [[1,5],[6,10],[11,15],[16,20],[21,25],[26,30],[31,35],[36,40],[41,42]];   // 5 km blocks
@@ -3836,7 +3901,7 @@ function renderMarathonTableHTML(rows) {
       + '<td class="hm-name">' + toTitleCase(row.race.name) + '</td>'
       + '<td>' + (row.race.is_major ? '<b style="color:#d03030;letter-spacing:0.5px;">YES</b>' : '<span style="color:var(--muted)">–</span>') + '</td>'
       + '<td class="hm-cityname">' + toTitleCase(row.cityName || '–') + '</td>'
-      + '<td>' + smallFlagImg(row.countryFlag, row.countryName) + (row.countryName || '–') + '</td>'
+      + '<td style="text-align:left;white-space:nowrap">' + smallFlagImg(row.countryFlag, row.countryName) + (row.countryName || '–') + '</td>'
       + '<td>' + (row.race.entrants != null ? Number(row.race.entrants).toLocaleString('en-US') : '–') + '</td>'
       + '<td>' + dateCell + '</td>'
       + '<td class="hm-time" style="' + B + '">' + (d ? r.finish_time : '–') + '</td>'
@@ -3862,16 +3927,24 @@ function renderMarathonTableHTML(rows) {
       + '</tr>';
   }).join('');
 
+  // Sortable header cell: shows ▲/▼ on the active column
+  const sth = (key, label, style, cls) => {
+    const on = marathonsSort && marathonsSort.key === key;
+    return '<th' + (cls ? ' class="' + cls + '"' : '') + ' title="Click to sort" onclick="toggleMarathonSort(\'' + key + '\')" style="cursor:pointer;user-select:none;white-space:nowrap;' + (style || '') + (on ? ';color:var(--blue)' : '') + '">'
+      + label + (on ? ' ' + (marathonsSort.dir === 'asc' ? '▲' : '▼') : '') + '</th>';
+  };
+
   container.innerHTML = '<div class="hm-table-wrap"><table class="hm-table"><thead><tr>'
-    + '<th></th><th>Race</th><th>Major</th><th class="hm-th-left">City</th><th class="hm-th-left">Country</th><th>Entrants</th><th>Date</th>'
-    + '<th style="' + B + ';color:#b45309">Time</th><th style="color:#b45309">Pace</th><th style="color:#b45309;' + BR + '">Elev.</th>'
-    + kmIdx.map(n => '<th>km' + n + '</th>').join('')
-    + blocks.map((b, i) => '<th style="' + (i === 0 ? B + ';' : '') + 'color:var(--blue)">' + bl(b[0], b[1]) + '</th>').join('')
-    + '<th style="' + B + ';color:#1d4ed8;font-weight:800">1st half</th><th style="color:#1d4ed8;font-weight:800;' + BR + '">2nd half</th>'
-    + '<th style="' + B + ';color:#7c3aed">Runners</th><th style="color:#7c3aed">Pos</th><th style="color:#7c3aed;' + BR + '">Top%</th>'
-    + '<th style="' + B + ';color:#0d9488">Men</th><th style="color:#0d9488">Pos ♂</th><th style="color:#0d9488;' + BR + '">Top% ♂</th>'
-    + '<th style="' + B + ';color:#ea580c">Cat</th><th style="color:#ea580c">Cat Size</th><th style="color:#ea580c">Pos Cat</th><th style="color:#ea580c;' + BR + '">Top% Cat</th>'
-    + '<th style="color:#555">Age Grade</th><th></th>'
+    + '<th></th>' + sth('name', 'Race') + sth('major', 'Major') + sth('city', 'City', '', 'hm-th-left') + sth('country', 'Country', '', 'hm-th-left')
+    + sth('entrants', 'Finishers 2026') + sth('date', 'Date')
+    + sth('time', 'Time', B + ';color:#b45309') + sth('pace', 'Pace', 'color:#b45309') + sth('elev', 'Elev.', 'color:#b45309;' + BR)
+    + kmIdx.map(n => sth('km' + n, 'km' + n)).join('')
+    + blocks.map((b, i) => sth('b' + i, bl(b[0], b[1]), (i === 0 ? B + ';' : '') + 'color:var(--blue)')).join('')
+    + sth('h1', '1st half', B + ';color:#1d4ed8;font-weight:800') + sth('h2', '2nd half', 'color:#1d4ed8;font-weight:800;' + BR)
+    + sth('runners', 'Runners', B + ';color:#7c3aed') + sth('pos', 'Pos', 'color:#7c3aed') + sth('toppct', 'Top%', 'color:#7c3aed;' + BR)
+    + sth('men', 'Men', B + ';color:#0d9488') + sth('posmen', 'Pos ♂', 'color:#0d9488') + sth('topmen', 'Top% ♂', 'color:#0d9488;' + BR)
+    + sth('cat', 'Cat', B + ';color:#ea580c') + sth('catsize', 'Cat Size', 'color:#ea580c') + sth('poscat', 'Pos Cat', 'color:#ea580c') + sth('topcat', 'Top% Cat', 'color:#ea580c;' + BR)
+    + sth('grade', 'Age Grade', 'color:#555') + '<th></th>'
     + '</tr></thead><tbody>' + body + '</tbody></table></div>';
 }
 
@@ -3917,7 +3990,7 @@ async function openMarathonRaceForm(raceId) {
           <input class="form-input" id="marrace-date" type="date" value="${race.race_date || ''}">
         </div>
         <div class="form-group">
-          <label class="form-label">Entrants <span class="optional">(optional — size of the race)</span></label>
+          <label class="form-label">Finishers 2026 <span class="optional">(optional — people who finished in 2026)</span></label>
           <input class="form-input" id="marrace-entrants" type="number" min="0" placeholder="e.g. 25000" value="${race.entrants ?? ''}">
         </div>
       </div>
