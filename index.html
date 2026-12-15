@@ -90,10 +90,10 @@
 
   .header-stats {
     display: flex;
-    gap: 28px;
+    gap: 0;
     justify-self: center;
   }
-  .hstat { text-align: center; padding: 0 28px; }
+  .hstat { text-align: center; padding: 0 16px; }
   .hstat + .hstat { border-left: 1px solid var(--border); }
   .hstat-label {
     font-size: 13px;
@@ -126,7 +126,7 @@
   .hstat-sep { font-size: 14px; color: var(--muted); font-weight: 400; }
   .hstat-val { font-size: 14px; color: var(--muted); font-weight: 400; }
   .hstat-bar-wrap {
-    width: 72px; height: 3px;
+    width: 60px; height: 3px;
     background: var(--border);
     border-radius: 99px;
     margin: 0 auto 5px;
@@ -1380,28 +1380,16 @@
   </div>
   <div class="header-stats">
     <div class="hstat">
-      <div class="hstat-label">Countries</div>
-      <div class="hstat-sublabel">Visited</div>
+      <div class="hstat-label">Marathons</div>
+      <div class="hstat-sublabel">Completed</div>
       <div class="hstat-row">
-        <span class="hstat-done" id="stat-countries-done">–</span>
+        <span class="hstat-done" id="stat-marathons-done">–</span>
         <span class="hstat-sep">/</span>
-        <span class="hstat-val" id="stat-countries-total">–</span>
+        <span class="hstat-val" id="stat-marathons-total">–</span>
       </div>
-      <div class="hstat-bar-wrap"><div class="hstat-bar-fill" id="stat-countries-bar" style="width:0%;background:var(--blue);"></div></div>
-      <div class="hstat-pct" id="stat-countries-pct">–%</div>
-      <div class="hstat-pend" id="stat-countries-pend">–</div>
-    </div>
-    <div class="hstat">
-      <div class="hstat-label">Cities</div>
-      <div class="hstat-sublabel">Visited</div>
-      <div class="hstat-row">
-        <span class="hstat-done" id="stat-cities-done">–</span>
-        <span class="hstat-sep">/</span>
-        <span class="hstat-val" id="stat-cities-total">–</span>
-      </div>
-      <div class="hstat-bar-wrap"><div class="hstat-bar-fill" id="stat-cities-bar" style="width:0%;background:var(--blue);"></div></div>
-      <div class="hstat-pct" id="stat-cities-pct">–%</div>
-      <div class="hstat-pend" id="stat-cities-pend">–</div>
+      <div class="hstat-bar-wrap"><div class="hstat-bar-fill" id="stat-marathons-bar" style="width:0%;background:var(--green);"></div></div>
+      <div class="hstat-pct" id="stat-marathons-pct">–%</div>
+      <div class="hstat-pend" id="stat-marathons-pend">–</div>
     </div>
     <div class="hstat">
       <div class="hstat-label">Half Marathons</div>
@@ -1426,6 +1414,66 @@
       <div class="hstat-bar-wrap"><div class="hstat-bar-fill" id="stat-pk-bar" style="width:0%;background:var(--green);"></div></div>
       <div class="hstat-pct" id="stat-pk-pct">–%</div>
       <div class="hstat-pend" id="stat-pk-pend">–</div>
+    </div>
+    <div class="hstat">
+      <div class="hstat-label">UTMBs</div>
+      <div class="hstat-sublabel">Completed</div>
+      <div class="hstat-row">
+        <span class="hstat-done" id="stat-utmb-done">–</span>
+        <span class="hstat-sep">/</span>
+        <span class="hstat-val" id="stat-utmb-total">–</span>
+      </div>
+      <div class="hstat-bar-wrap"><div class="hstat-bar-fill" id="stat-utmb-bar" style="width:0%;background:var(--green);"></div></div>
+      <div class="hstat-pct" id="stat-utmb-pct">–%</div>
+      <div class="hstat-pend" id="stat-utmb-pend">–</div>
+    </div>
+    <div class="hstat">
+      <div class="hstat-label">Other Races</div>
+      <div class="hstat-sublabel">Completed</div>
+      <div class="hstat-row">
+        <span class="hstat-done" id="stat-other-done">–</span>
+        <span class="hstat-sep">/</span>
+        <span class="hstat-val" id="stat-other-total">–</span>
+      </div>
+      <div class="hstat-bar-wrap"><div class="hstat-bar-fill" id="stat-other-bar" style="width:0%;background:var(--green);"></div></div>
+      <div class="hstat-pct" id="stat-other-pct">–%</div>
+      <div class="hstat-pend" id="stat-other-pend">–</div>
+    </div>
+    <div class="hstat">
+      <div class="hstat-label">Countries</div>
+      <div class="hstat-sublabel">Visited</div>
+      <div class="hstat-row">
+        <span class="hstat-done" id="stat-countries-done">–</span>
+        <span class="hstat-sep">/</span>
+        <span class="hstat-val" id="stat-countries-total">–</span>
+      </div>
+      <div class="hstat-bar-wrap"><div class="hstat-bar-fill" id="stat-countries-bar" style="width:0%;background:var(--blue);"></div></div>
+      <div class="hstat-pct" id="stat-countries-pct">–%</div>
+      <div class="hstat-pend" id="stat-countries-pend">–</div>
+    </div>
+    <div class="hstat">
+      <div class="hstat-label">States</div>
+      <div class="hstat-sublabel">Visited</div>
+      <div class="hstat-row">
+        <span class="hstat-done" id="stat-states-done">–</span>
+        <span class="hstat-sep">/</span>
+        <span class="hstat-val" id="stat-states-total">–</span>
+      </div>
+      <div class="hstat-bar-wrap"><div class="hstat-bar-fill" id="stat-states-bar" style="width:0%;background:var(--blue);"></div></div>
+      <div class="hstat-pct" id="stat-states-pct">–%</div>
+      <div class="hstat-pend" id="stat-states-pend">–</div>
+    </div>
+    <div class="hstat">
+      <div class="hstat-label">Cities</div>
+      <div class="hstat-sublabel">Visited</div>
+      <div class="hstat-row">
+        <span class="hstat-done" id="stat-cities-done">–</span>
+        <span class="hstat-sep">/</span>
+        <span class="hstat-val" id="stat-cities-total">–</span>
+      </div>
+      <div class="hstat-bar-wrap"><div class="hstat-bar-fill" id="stat-cities-bar" style="width:0%;background:var(--blue);"></div></div>
+      <div class="hstat-pct" id="stat-cities-pct">–%</div>
+      <div class="hstat-pend" id="stat-cities-pend">–</div>
     </div>
   </div>
   <div style="display:flex;justify-content:flex-end;align-items:center;gap:8px;">
@@ -4445,6 +4493,8 @@ async function loadHeaderStats() {
 
   const pkDoneLocIds = new Set((pkResults||[]).map(r => r.location_id));
   setStatBox('pk', (pkLocations||[]).length, pkDoneLocIds.size);
+  // No data yet for these: kept at 0
+  ['marathons','utmb','other','states'].forEach(k => setStatBox(k, 0, 0));
 
   const hmDoneRaceIds = new Set((hmResults||[]).map(r => r.race_id));
   setStatBox('hm', (hmRaces||[]).length, hmDoneRaceIds.size);
@@ -4703,11 +4753,15 @@ async function render() {
 
     main.innerHTML = `
       <div class="home-tabs">
+        <button class="home-tab">📝 Maratourism Blog</button>
+        <button class="home-tab">🏁 Marathons</button>
+        <button class="home-tab" onclick="setHomeTab(this,'halfmarathons')">🏅 Half Marathons</button>
+        <button class="home-tab" onclick="setHomeTab(this,'parkruns')">🏃 Parkruns</button>
+        <button class="home-tab">⛰️ UTMBs</button>
+        <button class="home-tab">👟 Other Races</button>
         <button class="home-tab active" onclick="setHomeTab(this,'countries')">🌍 Countries</button>
         <button class="home-tab" onclick="setHomeTab(this,'states')">🗺️ States</button>
         <button class="home-tab" onclick="setHomeTab(this,'cities')">🏙️ Cities</button>
-        <button class="home-tab" onclick="setHomeTab(this,'halfmarathons')">🏅 Half Marathons</button>
-        <button class="home-tab" onclick="setHomeTab(this,'parkruns')">🏃 Parkruns</button>
       </div>
 
       <div id="home-tab-content" style="display:flex;flex-direction:column;gap:10px;">
