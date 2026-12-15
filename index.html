@@ -3793,6 +3793,13 @@ function applyMarathonFilters() {
   renderMarathonTableHTML(rows);
 }
 
+// Small flag picture (emoji flags show as two letters, e.g. "TH", on Windows)
+function smallFlagImg(flagEmoji, name) {
+  const iso = flagEmoji ? flagEmojiToISO(flagEmoji) : null;
+  if (!iso) return flagEmoji ? flagEmoji + ' ' : '';
+  return `<img src="https://flagcdn.com/w40/${iso}.png" srcset="https://flagcdn.com/w80/${iso}.png 2x" alt="${name || ''}" loading="lazy" style="width:20px;height:auto;border-radius:2px;vertical-align:-3px;margin-right:8px;box-shadow:0 0 0 1px rgba(0,0,0,0.08);">`;
+}
+
 function renderMarathonTableHTML(rows) {
   const container = document.getElementById('mar-table-container');
   if (!container) return;
@@ -3827,9 +3834,10 @@ function renderMarathonTableHTML(rows) {
     return '<tr class="' + (d ? 'hm-done' : 'hm-pending') + '">'
       + '<td>' + dot + '</td>'
       + '<td class="hm-name">' + toTitleCase(row.race.name) + '</td>'
-      + '<td class="hm-state">' + (row.stateName || '–') + '</td>'
+      + '<td>' + (row.race.is_major ? '<b style="color:#d03030;letter-spacing:0.5px;">YES</b>' : '<span style="color:var(--muted)">–</span>') + '</td>'
       + '<td class="hm-cityname">' + toTitleCase(row.cityName || '–') + '</td>'
-      + '<td>' + (row.countryFlag || '') + ' ' + (row.countryName || '–') + '</td>'
+      + '<td>' + smallFlagImg(row.countryFlag, row.countryName) + (row.countryName || '–') + '</td>'
+      + '<td>' + (row.race.entrants != null ? Number(row.race.entrants).toLocaleString('en-US') : '–') + '</td>'
       + '<td>' + dateCell + '</td>'
       + '<td class="hm-time" style="' + B + '">' + (d ? r.finish_time : '–') + '</td>'
       + '<td>' + (d ? (r.pace || '–') : '–') + '</td>'
@@ -3849,12 +3857,13 @@ function renderMarathonTableHTML(rows) {
       + '<td>' + (d ? (r.my_position_age_category ?? '–') : '–') + '</td>'
       + '<td style="' + BR + '">' + (d ? pct(r.my_position_age_category_pct) : '–') + '</td>'
       + '<td>' + (d && r.age_grade != null ? parseFloat(r.age_grade).toFixed(2) + '%' : '–') + '</td>'
-      + '<td><button class="hm-add-inline admin-only" onclick="openMarathonResultForm(' + row.race.id + ')">+ Add</button></td>'
+      + '<td style="white-space:nowrap"><button class="hm-add-inline admin-only" onclick="openMarathonResultForm(' + row.race.id + ')">+ Add</button> '
+      + '<button class="hm-add-inline admin-only" title="Edit marathon" style="background:var(--muted)" onclick="openMarathonRaceForm(' + row.race.id + ')">✏️</button></td>'
       + '</tr>';
   }).join('');
 
   container.innerHTML = '<div class="hm-table-wrap"><table class="hm-table"><thead><tr>'
-    + '<th></th><th>Race</th><th>State</th><th class="hm-th-left">City</th><th class="hm-th-left">Country</th><th>Date</th>'
+    + '<th></th><th>Race</th><th>Major</th><th class="hm-th-left">City</th><th class="hm-th-left">Country</th><th>Entrants</th><th>Date</th>'
     + '<th style="' + B + ';color:#b45309">Time</th><th style="color:#b45309">Pace</th><th style="color:#b45309;' + BR + '">Elev.</th>'
     + kmIdx.map(n => '<th>km' + n + '</th>').join('')
     + blocks.map((b, i) => '<th style="' + (i === 0 ? B + ';' : '') + 'color:var(--blue)">' + bl(b[0], b[1]) + '</th>').join('')
@@ -3866,26 +3875,28 @@ function renderMarathonTableHTML(rows) {
     + '</tr></thead><tbody>' + body + '</tbody></table></div>';
 }
 
-// ── Form: new marathon ──
-async function openMarathonRaceForm() {
+// ── Form: new / edit marathon ──
+async function openMarathonRaceForm(raceId) {
   await loadRegionsAndCountries();
   if (!marathonsCitiesCache) {
     const { data } = await sb.from('cities').select('id, name, state, country_id').order('name');
     marathonsCitiesCache = data || [];
   }
+  const row = raceId ? marathonsRows.find(r => r.race.id === raceId) : null;
+  const race = row ? row.race : {};
   const used = new Set(marathonsCitiesCache.map(c => c.country_id));
   const countryOpts = (countriesCache || []).filter(c => used.has(c.id))
-    .map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+    .map(c => `<option value="${c.id}" ${row && row.countryId === c.id ? 'selected' : ''}>${c.name}</option>`).join('');
   showModal(`
     <div class="modal-header">
-      <div class="modal-title">🏁 Add Marathon</div>
+      <div class="modal-title">🏁 ${row ? 'Edit Marathon' : 'Add Marathon'}</div>
       <button class="modal-close" onclick="closeModal()">×</button>
     </div>
     <div class="modal-body">
       <div id="marrace-form-error"></div>
       <div class="form-group">
         <label class="form-label">Marathon Name</label>
-        <input class="form-input" id="marrace-name" placeholder="e.g. Gold Coast Marathon" autofocus>
+        <input class="form-input" id="marrace-name" placeholder="e.g. Gold Coast Marathon" value="${(race.name || '').replace(/"/g, '&quot;')}" autofocus>
       </div>
       <div class="form-row">
         <div class="form-group">
@@ -3900,15 +3911,26 @@ async function openMarathonRaceForm() {
         </div>
       </div>
       <div style="font-size:12px;color:var(--muted);margin:-4px 0 12px;">City not listed? Add it first from the country page (+ Add City), then come back.</div>
-      <div class="form-group">
-        <label class="form-label">Planned Date <span class="optional">(optional — for marathons still to run)</span></label>
-        <input class="form-input" id="marrace-date" type="date">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Planned Date <span class="optional">(optional — for marathons still to run)</span></label>
+          <input class="form-input" id="marrace-date" type="date" value="${race.race_date || ''}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Entrants <span class="optional">(optional — size of the race)</span></label>
+          <input class="form-input" id="marrace-entrants" type="number" min="0" placeholder="e.g. 25000" value="${race.entrants ?? ''}">
+        </div>
       </div>
+      <label style="display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;cursor:pointer;padding:10px 12px;background:var(--bg);border-radius:8px;">
+        <input type="checkbox" id="marrace-major" ${race.is_major ? 'checked' : ''} style="width:18px;height:18px;accent-color:#d03030;">
+        World Marathon Major <span style="font-weight:400;color:var(--muted);font-size:12px;">(Tokyo, Boston, London, Berlin, Chicago, New York, Sydney)</span>
+      </label>
     </div>
     <div class="modal-footer">
       <button class="btn-cancel" onclick="closeModal()">Cancel</button>
-      <button class="btn-primary" id="marrace-save-btn" onclick="submitMarathonRaceForm()" style="background:var(--run)">Save Marathon</button>
+      <button class="btn-primary" id="marrace-save-btn" onclick="submitMarathonRaceForm(${raceId || 'null'})" style="background:var(--run)">${row ? 'Save Changes' : 'Save Marathon'}</button>
     </div>`);
+  if (row) { fillMarathonCities(); document.getElementById('marrace-city').value = String(row.cityId); }
 }
 
 function fillMarathonCities() {
@@ -3920,20 +3942,28 @@ function fillMarathonCities() {
     : '<option value="">Select a country first</option>';
 }
 
-async function submitMarathonRaceForm() {
+async function submitMarathonRaceForm(raceId) {
   const rawName = document.getElementById('marrace-name').value.trim();
   const name = rawName.replace(/\w\S*/g, w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
   const cityId = parseInt(document.getElementById('marrace-city').value);
   const date = document.getElementById('marrace-date').value || null;
+  const entrantsRaw = document.getElementById('marrace-entrants').value.trim();
+  const entrants = entrantsRaw === '' ? null : parseInt(entrantsRaw);
+  const isMajor = document.getElementById('marrace-major').checked;
   const errorEl = document.getElementById('marrace-form-error');
   const btn = document.getElementById('marrace-save-btn');
   if (!name)   { errorEl.innerHTML = '<div class="form-error">Marathon name is required.</div>'; return; }
   if (!cityId) { errorEl.innerHTML = '<div class="form-error">Select a country and a city.</div>'; return; }
+  const label = btn.textContent;
   btn.disabled = true; btn.textContent = 'Saving...';
-  const { error } = await sb.from('marathon_races').insert({ city_id: cityId, name, race_date: date });
+  const payload = { city_id: cityId, name, race_date: date, entrants, is_major: isMajor };
+  const { error } = raceId
+    ? await sb.from('marathon_races').update(payload).eq('id', raceId)
+    : await sb.from('marathon_races').insert(payload);
   if (error) {
-    errorEl.innerHTML = '<div class="form-error">Error: ' + error.message + '</div>';
-    btn.disabled = false; btn.textContent = 'Save Marathon'; return;
+    const hint = /entrants|is_major/.test(error.message) ? ' — run marathon_add_columns.sql in the Supabase SQL Editor first.' : '';
+    errorEl.innerHTML = '<div class="form-error">Error: ' + error.message + hint + '</div>';
+    btn.disabled = false; btn.textContent = label; return;
   }
   closeModal();
   refreshMarathons();
