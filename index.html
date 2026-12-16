@@ -3951,10 +3951,9 @@ function renderMarathonTableHTML(rows) {
 // ── Form: new / edit marathon ──
 async function openMarathonRaceForm(raceId) {
   await loadRegionsAndCountries();
-  if (!marathonsCitiesCache) {
-    const { data } = await sb.from('cities').select('id, name, state, country_id').order('name');
-    marathonsCitiesCache = data || [];
-  }
+  // Always reload: cities added after the last time the form was opened must show up too
+  const { data: cityList } = await sb.from('cities').select('id, name, state, country_id').order('name');
+  marathonsCitiesCache = cityList || [];
   const row = raceId ? marathonsRows.find(r => r.race.id === raceId) : null;
   const race = row ? row.race : {};
   const used = new Set(marathonsCitiesCache.map(c => c.country_id));
@@ -6333,12 +6332,12 @@ async function submitCityForm(countryId) {
   btn.disabled = true;
   btn.textContent = 'Saving...';
 
-  const { error } = await sb.from('cities').insert({
+  const { data: created, error } = await sb.from('cities').insert({
     country_id: countryId,
     name: name,
     state: state_ || null,
     population: population ? parseInt(population) : null
-  });
+  }).select('id').single();
 
   if (error) {
     errorEl.innerHTML = `<div class="form-error">Error: ${error.message}</div>`;
@@ -6346,6 +6345,21 @@ async function submitCityForm(countryId) {
     btn.textContent = 'Save City';
     return;
   }
+
+  // Right after saving, fill in what's missing (population, coordinates) from Wikipedia.
+  // If Wikipedia fails or finds nothing, the city is still saved and the city page tries again later.
+  if (created && created.id) {
+    btn.textContent = 'Fetching data from Wikipedia...';
+    try {
+      const country = (countriesCache || []).find(c => c.id === countryId);
+      const wiki = await fetchWikiCityData(name, country ? country.name : '', state_);
+      const updates = {};
+      if (!population && wiki.population) updates.population = wiki.population;
+      if (wiki.latitude != null) { updates.latitude = wiki.latitude; updates.longitude = wiki.longitude; }
+      if (Object.keys(updates).length) await sb.from('cities').update(updates).eq('id', created.id);
+    } catch (e) { console.warn('Wikipedia lookup after saving city failed:', e); }
+  }
+  marathonsCitiesCache = null;
 
   delete citiesCache[countryId];
   closeModal();
