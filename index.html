@@ -2978,10 +2978,19 @@ async function navigateToCity(countryId, cityId) {
 // Converts 'YYYY-MM-DD' (ISO, from Supabase) to 'DD/MM/YYYY' for display only.
 // Sorting/storage always stays in ISO format — only this function changes how it LOOKS.
 // Convert flag emoji (e.g. 🇦🇺) to ISO-2 code (e.g. "au") for flagcdn.com
+// England / Scotland / Wales / Northern Ireland: flag picture found by name too, so it doesn't depend on how the emoji was stored
+const SUBDIVISION_FLAG_ISO = { 'england': 'gb-eng', 'scotland': 'gb-sct', 'wales': 'gb-wls', 'northern ireland': 'gb-nir' };
+function flagISO(flagEmoji, name) {
+  return flagEmojiToISO(flagEmoji) || SUBDIVISION_FLAG_ISO[(name || '').trim().toLowerCase()] || null;
+}
+
 function flagEmojiToISO(emoji) {
   if (!emoji) return null;
   try {
     const cps = [...emoji].map(c => c.codePointAt(0));
+    // Subdivision flags (England, Scotland, Wales, N. Ireland): black flag + tag letters, e.g. "gbeng" -> "gb-eng"
+    const tagLetters = cps.filter(cp => cp >= 0xE0061 && cp <= 0xE007A).map(cp => String.fromCharCode(cp - 0xE0000));
+    if (tagLetters.length >= 4) return tagLetters.slice(0, 2).join('') + '-' + tagLetters.slice(2).join('');
     // Regional indicator letters: 0x1F1E6=A ... 0x1F1FF=Z
     const letters = cps.filter(cp => cp >= 0x1F1E6 && cp <= 0x1F1FF)
                        .map(cp => String.fromCharCode(cp - 0x1F1E6 + 65));
@@ -2991,7 +3000,7 @@ function flagEmojiToISO(emoji) {
 }
 
 function countryFlagImg(flagEmoji, name) {
-  const iso = flagEmojiToISO(flagEmoji);
+  const iso = flagISO(flagEmoji, name);
   if (!iso) return `<span class="square-flag">${flagEmoji}</span>`;
   return `<div class="square-flag-img-wrap">
     <img class="square-flag-img" src="https://flagcdn.com/w80/${iso}.png"
@@ -3548,7 +3557,8 @@ async function loadHMMap() {
 let marathonsRows = [];            // one row per registered race
 let marathonsSetupMissing = false; // true until marathon_setup.sql has been run
 let marathonsFilters = { country: '', city: '', status: '' };
-let marathonsSort = null;         // null = default order, otherwise { key, dir: 'asc' | 'desc' }
+const MAR_DEFAULT_SORT = { key: 'entrants', dir: 'desc' };   // default: Finishers 2026, biggest first
+let marathonsSort = { ...MAR_DEFAULT_SORT };       // { key, dir: 'asc' | 'desc' }, or null for the plain done/upcoming order
 let marathonsCitiesCache = null;   // all cities, for the "new marathon" form
 const MARATHON_KM = 42;
 
@@ -3610,14 +3620,14 @@ async function renderMarathonsTab(content) {
       <div class="mar-goal-pill"><b id="mar-goal-done">0</b> of <b id="mar-goal-total" style="color:var(--text)">${(countriesCache || []).length || '—'}</b> countries completed</div>
     </div>
     <div class="mar-subtabs">
-      <button class="mar-sub-tab active" data-sub="countries" onclick="setMarathonsSub('countries')">🌍 Countries</button>
+      <button class="mar-sub-tab" data-sub="countries" onclick="setMarathonsSub('countries')">🌍 Countries</button>
       <button class="mar-sub-tab" data-sub="map" onclick="setMarathonsSub('map')">📍 Map</button>
-      <button class="mar-sub-tab" data-sub="all" onclick="setMarathonsSub('all')">📋 All Marathons</button>
+      <button class="mar-sub-tab active" data-sub="all" onclick="setMarathonsSub('all')">📋 All Marathons</button>
     </div>
     <div id="marathons-subcontent" style="display:flex;flex-direction:column;gap:10px;"></div>`;
   await loadMarathons();
   updateMarathonBanner();
-  setMarathonsSub('countries');
+  setMarathonsSub('all');
 }
 
 // Reload data after saving a race/result and redraw whatever is on screen
@@ -3828,7 +3838,7 @@ function marFirstDir(key) {
 function toggleMarathonSort(key) {
   if (!marathonsSort || marathonsSort.key !== key) marathonsSort = { key, dir: marFirstDir(key) };
   else if (marathonsSort.dir === marFirstDir(key)) marathonsSort = { key, dir: marathonsSort.dir === 'asc' ? 'desc' : 'asc' };
-  else marathonsSort = null;
+  else marathonsSort = { ...MAR_DEFAULT_SORT };   // third click: back to the default order
   applyMarathonFilters();
 }
 
@@ -3845,7 +3855,7 @@ function applyMarathonFilters() {
 // Small flag picture (emoji flags show as two letters, e.g. "TH", on Windows)
 function smallFlagImg(flagEmoji, name) {
   const box = 'display:inline-block;width:24px;height:16px;margin-right:8px;vertical-align:middle;flex:none;';
-  const iso = flagEmoji ? flagEmojiToISO(flagEmoji) : null;
+  const iso = flagISO(flagEmoji, name);
   if (!iso) return flagEmoji ? `<span style="${box}text-align:center;line-height:16px;">${flagEmoji}</span>` : `<span style="${box}"></span>`;
   // Fixed 24x16 box with cover: flags of any proportion (3:2, 2:1, ...) end up the same size
   return `<img src="https://flagcdn.com/w40/${iso}.png" srcset="https://flagcdn.com/w80/${iso}.png 2x" alt="${name || ''}" loading="lazy" style="${box}object-fit:cover;border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,0.12);">`;
@@ -5268,6 +5278,9 @@ function flagEmojiToISO(emoji) {
   if (!emoji) return null;
   try {
     const cps = [...emoji].map(c => c.codePointAt(0));
+    // Subdivision flags (England, Scotland, Wales, N. Ireland): black flag + tag letters, e.g. "gbeng" -> "gb-eng"
+    const tagLetters = cps.filter(cp => cp >= 0xE0061 && cp <= 0xE007A).map(cp => String.fromCharCode(cp - 0xE0000));
+    if (tagLetters.length >= 4) return tagLetters.slice(0, 2).join('') + '-' + tagLetters.slice(2).join('');
     const letters = cps.filter(cp => cp >= 0x1F1E6 && cp <= 0x1F1FF)
                        .map(cp => String.fromCharCode(cp - 0x1F1E6 + 65));
     if (letters.length === 2) return letters.join('').toLowerCase();
@@ -5276,7 +5289,7 @@ function flagEmojiToISO(emoji) {
 }
 
 function countryFlagImg(flagEmoji, name) {
-  const iso = flagEmojiToISO(flagEmoji);
+  const iso = flagISO(flagEmoji, name);
   if (!iso) return `<span class="square-flag">${flagEmoji}</span>`;
   return `<div class="square-flag-img-wrap">
     <img class="square-flag-img" src="https://flagcdn.com/w80/${iso}.png"
@@ -5398,28 +5411,22 @@ async function render() {
     main.innerHTML = `
       <div class="home-tabs">
         <button class="home-tab">📝 Maratourism Blog</button>
-        <button class="home-tab" onclick="setHomeTab(this,'marathons')">🏁 Marathons</button>
+        <button class="home-tab active" id="home-tab-marathons" onclick="setHomeTab(this,'marathons')">🏁 Marathons</button>
         <button class="home-tab" onclick="setHomeTab(this,'halfmarathons')">🏅 Half Marathons</button>
         <button class="home-tab" onclick="setHomeTab(this,'parkruns')">🏃 Parkruns</button>
         <button class="home-tab">⛰️ UTMBs</button>
         <button class="home-tab">👟 Other Races</button>
-        <button class="home-tab active" onclick="setHomeTab(this,'countries')">🌍 Countries</button>
+        <button class="home-tab" onclick="setHomeTab(this,'countries')">🌍 Countries</button>
         <button class="home-tab" onclick="setHomeTab(this,'states')">🗺️ States</button>
         <button class="home-tab" onclick="setHomeTab(this,'cities')">🏙️ Cities</button>
       </div>
 
       <div id="home-tab-content" style="display:flex;flex-direction:column;gap:10px;">
-        <div id="world-map-container" style="border-radius:12px;overflow:hidden;border:1px solid var(--border);background:var(--card);height:calc(100vh - 420px);min-height:220px;">
-          <div style="padding:20px;text-align:center;color:var(--muted);font-size:13px;">Loading map...</div>
-        </div>
-        <div style="display:flex;align-items:center;gap:16px;font-size:12px;color:var(--muted);">
-          <span style="display:flex;align-items:center;gap:6px;"><span style="width:12px;height:12px;border-radius:2px;background:#16a34a;display:inline-block;"></span>Visited</span>
-          <span style="display:flex;align-items:center;gap:6px;"><span style="width:12px;height:12px;border-radius:2px;background:#e1e0d9;border:0.5px solid #c3c2b7;display:inline-block;"></span>Not visited</span>
-        </div>
+        <div style="padding:20px;text-align:center;color:var(--muted);font-size:13px;">Loading...</div>
       </div>`;
 
-    // Load D3 map
-    loadWorldMap();
+    // The site opens on the Marathons tab (All Marathons, biggest field first)
+    setHomeTab(document.getElementById('home-tab-marathons'), 'marathons');
     return;
   }
 
