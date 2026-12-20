@@ -3556,7 +3556,7 @@ async function loadHMMap() {
 // ════════════════════════════════════════
 let marathonsRows = [];            // one row per registered race
 let marathonsSetupMissing = false; // true until marathon_setup.sql has been run
-let marathonsFilters = { country: '', city: '', status: '' };
+let marathonsFilters = { continent: '', country: '', city: '', status: '' };
 const MAR_DEFAULT_SORT = { key: 'entrants', dir: 'desc' };   // default: Finishers 2026, biggest first
 let marathonsSort = { ...MAR_DEFAULT_SORT };       // { key, dir: 'asc' | 'desc' }, or null for the plain done/upcoming order
 let marathonsCitiesCache = null;   // all cities, for the "new marathon" form
@@ -3584,7 +3584,10 @@ async function loadMarathons() {
 
   marathonsRows = (races || []).map(race => {
     const city = race.cities || {}, country = city.countries || {};
+    const full = (countriesCache || []).find(c => c.id === country.id);
+    const reg = full ? (regionsCache || []).find(g => g.id === full.region) : null;
     return {
+      continentName: reg ? reg.name : '',
       race, result: best[race.id] || {}, done: !!best[race.id],
       cityId: city.id, cityName: city.name || '', stateName: city.state || '',
       lat: city.latitude, lng: city.longitude,
@@ -3777,11 +3780,15 @@ function renderMarathonStats() {
 function renderMarathonFilters() {
   const el = document.getElementById('mar-filters-bar');
   if (!el) return;
-  const countries = [...new Set(marathonsRows.map(r => r.countryName).filter(Boolean))].sort();
-  const cities    = [...new Set(marathonsRows.map(r => r.cityName).filter(Boolean))].sort();
   const f = marathonsFilters;
+  const continents = [...new Set(marathonsRows.map(r => r.continentName).filter(Boolean))].sort();
+  // Country/city lists follow the continent (and country) already chosen
+  const inCont = marathonsRows.filter(r => !f.continent || r.continentName === f.continent);
+  const countries = [...new Set(inCont.map(r => r.countryName).filter(Boolean))].sort();
+  const cities    = [...new Set(inCont.filter(r => !f.country || r.countryName === f.country).map(r => r.cityName).filter(Boolean))].sort();
   const opts = (list, cur) => list.map(c => `<option value="${c}" ${cur === c ? 'selected' : ''}>${c}</option>`).join('');
   el.innerHTML = `
+    <select class="pk-filter-select" onchange="updateMarathonFilter('continent', this.value)"><option value="">All Continents</option>${opts(continents, f.continent)}</select>
     <select class="pk-filter-select" onchange="updateMarathonFilter('country', this.value)"><option value="">All Countries</option>${opts(countries, f.country)}</select>
     <select class="pk-filter-select" onchange="updateMarathonFilter('city', this.value)"><option value="">All Cities</option>${opts(cities, f.city)}</select>
     <select class="pk-filter-select" onchange="updateMarathonFilter('status', this.value)">
@@ -3789,10 +3796,14 @@ function renderMarathonFilters() {
       <option value="done" ${f.status === 'done' ? 'selected' : ''}>✓ Completed only</option>
       <option value="upcoming" ${f.status === 'upcoming' ? 'selected' : ''}>○ Upcoming only</option>
     </select>
-    ${(f.country || f.city || f.status) ? `<button class="btn-cancel" style="padding:8px 14px" onclick="clearMarathonFilters()">Clear filters</button>` : ''}`;
+    ${(f.continent || f.country || f.city || f.status) ? `<button class="btn-cancel" style="padding:8px 14px" onclick="clearMarathonFilters()">Clear filters</button>` : ''}`;
 }
-function updateMarathonFilter(key, value) { marathonsFilters[key] = value; renderMarathonFilters(); applyMarathonFilters(); }
-function clearMarathonFilters() { marathonsFilters = { country: '', city: '', status: '' }; renderMarathonFilters(); applyMarathonFilters(); }
+function updateMarathonFilter(key, value) {
+  marathonsFilters[key] = value;
+  // Changing a bigger area clears smaller filters that no longer fit
+  if (key === 'continent') { marathonsFilters.country = ''; marathonsFilters.city = ''; }
+  if (key === 'country') marathonsFilters.city = ''; renderMarathonFilters(); applyMarathonFilters(); }
+function clearMarathonFilters() { marathonsFilters = { continent: '', country: '', city: '', status: '' }; renderMarathonFilters(); applyMarathonFilters(); }
 
 // ── Sorting: click any column title ──
 // First click uses the natural direction for that column, second reverses it, third goes back to the default order.
@@ -3845,6 +3856,7 @@ function toggleMarathonSort(key) {
 function applyMarathonFilters() {
   const f = marathonsFilters;
   let rows = marathonsRows;
+  if (f.continent) rows = rows.filter(r => r.continentName === f.continent);
   if (f.country) rows = rows.filter(r => r.countryName === f.country);
   if (f.city)    rows = rows.filter(r => r.cityName === f.city);
   if (f.status === 'done')     rows = rows.filter(r => r.done);
@@ -3995,10 +4007,6 @@ async function openMarathonRaceForm(raceId) {
       <div style="font-size:12px;color:var(--muted);margin:-4px 0 12px;">City not listed? Add it first from the country page (+ Add City), then come back.</div>
       <div class="form-row">
         <div class="form-group">
-          <label class="form-label">Planned Date <span class="optional">(optional — for marathons still to run)</span></label>
-          <input class="form-input" id="marrace-date" type="date" value="${race.race_date || ''}">
-        </div>
-        <div class="form-group">
           <label class="form-label">Finishers 2026 <span class="optional">(optional — people who finished in 2026)</span></label>
           <input class="form-input" id="marrace-entrants" type="number" min="0" placeholder="e.g. 25000" value="${race.entrants ?? ''}">
         </div>
@@ -4028,7 +4036,6 @@ async function submitMarathonRaceForm(raceId) {
   const rawName = document.getElementById('marrace-name').value.trim();
   const name = rawName.replace(/\w\S*/g, w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
   const cityId = parseInt(document.getElementById('marrace-city').value);
-  const date = document.getElementById('marrace-date').value || null;
   const entrantsRaw = document.getElementById('marrace-entrants').value.trim();
   const entrants = entrantsRaw === '' ? null : parseInt(entrantsRaw);
   const isMajor = document.getElementById('marrace-major').checked;
@@ -4038,7 +4045,7 @@ async function submitMarathonRaceForm(raceId) {
   if (!cityId) { errorEl.innerHTML = '<div class="form-error">Select a country and a city.</div>'; return; }
   const label = btn.textContent;
   btn.disabled = true; btn.textContent = 'Saving...';
-  const payload = { city_id: cityId, name, race_date: date, entrants, is_major: isMajor };
+  const payload = { city_id: cityId, name, entrants, is_major: isMajor };
   const { error } = raceId
     ? await sb.from('marathon_races').update(payload).eq('id', raceId)
     : await sb.from('marathon_races').insert(payload);
