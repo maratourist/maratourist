@@ -3480,7 +3480,8 @@ async function loadHMMap() {
     .select('id, name, city_id');
   const raceMap = Object.fromEntries((hmRaces||[]).map(r => [r.id, r]));
 
-  const cityIds = [...new Set((hmResults||[]).map(r => raceMap[r.race_id]?.city_id).filter(Boolean))];
+  // Cities of every registered half marathon (done or still to run)
+  const cityIds = [...new Set((hmRaces||[]).map(r => r.city_id).filter(Boolean))];
   let cityRows = [];
   if (cityIds.length > 0) {
     const { data } = await sb.from('cities').select('id, name, latitude, longitude').in('id', cityIds).not('latitude', 'is', null);
@@ -3497,6 +3498,15 @@ async function loadHMMap() {
     if (!city) return;
     if (!cityMap[city.id]) cityMap[city.id] = { name: city.name, lat: city.latitude, lng: city.longitude, races: [] };
     cityMap[city.id].races.push({ race: race.name, time: r.finish_time, pace: r.pace, date: r.run_date });
+    cityMap[city.id].done = true;
+  });
+  // Registered races without a result yet = still to run (purple)
+  const doneRaceIds = new Set((hmResults||[]).map(r => r.race_id));
+  (hmRaces||[]).filter(r => !doneRaceIds.has(r.id)).forEach(race => {
+    const city = cityById[race.city_id];
+    if (!city) return;
+    if (!cityMap[city.id]) cityMap[city.id] = { name: city.name, lat: city.latitude, lng: city.longitude, races: [] };
+    cityMap[city.id].races.push({ race: race.name, pending: true });
   });
 
   container.innerHTML = '';
@@ -3508,17 +3518,18 @@ async function loadHMMap() {
     attribution: '© OpenStreetMap contributors', maxZoom: 19
   }).addTo(map);
 
-  // Green pin icon
-  const greenIcon = L.divIcon({
+  // Pin icons: green = done, purple = registered, still to run
+  const hmPin = (fill) => L.divIcon({
     className: '',
     html: `<svg width="28" height="40" viewBox="0 0 28 40" xmlns="http://www.w3.org/2000/svg">
-      <path d="M14 0C6.27 0 0 6.27 0 14c0 9.33 14 26 14 26S28 23.33 28 14C28 6.27 21.73 0 14 0z" fill="#22c55e" stroke="#fff" stroke-width="2"/>
+      <path d="M14 0C6.27 0 0 6.27 0 14c0 9.33 14 26 14 26S28 23.33 28 14C28 6.27 21.73 0 14 0z" fill="${fill}" stroke="#fff" stroke-width="2"/>
       <circle cx="14" cy="14" r="6" fill="#fff"/>
     </svg>`,
     iconSize: [28, 40],
     iconAnchor: [14, 40],
     popupAnchor: [0, -42],
   });
+  const greenIcon = hmPin('#22c55e'), purpleIcon = hmPin('#8b5cf6');
 
   Object.values(cityMap).forEach(city => {
     const racesHTML = city.races.map(r => `
@@ -3537,6 +3548,7 @@ async function loadHMMap() {
         ${city.races.map(r => `
           <div style="border-top:1px solid #e5e5e2;padding-top:8px;margin-top:8px;">
             <div style="font-weight:700;font-size:13px;color:#1a1a1a;margin-bottom:6px;">🏅 ${r.race}</div>
+            ${r.pending ? '<div style="font-size:12px;color:#8b5cf6;">Still to run</div>' : ''}
             <div style="display:flex;gap:12px;align-items:baseline;">
               ${r.date ? `<span style="font-family:monospace;font-size:13px;color:#888;">${r.date.split('-').reverse().join('/')}</span>` : ''}
               ${r.time ? `<span style="font-family:monospace;font-size:13px;color:#2a78d6;font-weight:700;">${r.time}</span>` : ''}
@@ -3545,7 +3557,7 @@ async function loadHMMap() {
           </div>`).join('')}
       </div>`;
 
-    L.marker([city.lat, city.lng], { icon: greenIcon })
+    L.marker([city.lat, city.lng], { icon: city.done ? greenIcon : purpleIcon })
       .addTo(map)
       .bindPopup(popupHTML, { maxWidth: 280 });
   });
@@ -4206,6 +4218,7 @@ async function setHalfMarathonsSub(sub) {
     area.innerHTML = box('hm-map-container') + `
       <div style="display:flex;align-items:center;gap:16px;font-size:12px;color:var(--muted);">
         <span style="display:flex;align-items:center;gap:6px;"><span style="width:12px;height:12px;border-radius:50%;background:#22c55e;display:inline-block;"></span>Half Marathon completed</span>
+        <span style="display:flex;align-items:center;gap:6px;"><span style="width:12px;height:12px;border-radius:50%;background:#8b5cf6;display:inline-block;"></span>Registered, still to run</span>
       </div>`;
     loadHMMap();
   } else {
@@ -7138,7 +7151,7 @@ function renderHalfMarathonTableHTML(rows, { showLocationCol }) {
     const locCols = showLocationCol
       ? '<td class="hm-state">' + (row.stateName||'–') + '</td>'
         + '<td class="hm-cityname">' + toTitleCase(row.cityName||'–') + '</td>'
-        + '<td>' + (row.countryFlag||'') + ' ' + (row.countryName||'–') + '</td>'
+        + '<td style="text-align:left;white-space:nowrap">' + smallFlagImg(row.countryFlag, row.countryName) + (row.countryName||'–') + '</td>'
       : '';
     return '<tr class="' + cls + '">'
       + '<td>' + dot + '</td>'
