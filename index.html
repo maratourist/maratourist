@@ -3623,9 +3623,9 @@ async function renderMarathonsTab(content) {
       <div class="mar-goal-pill"><b id="mar-goal-done">0</b> of <b id="mar-goal-total" style="color:var(--text)">${(countriesCache || []).length || '—'}</b> countries completed</div>
     </div>
     <div class="mar-subtabs">
-      <button class="mar-sub-tab" data-sub="countries" onclick="setMarathonsSub('countries')">🌍 Countries</button>
-      <button class="mar-sub-tab" data-sub="map" onclick="setMarathonsSub('map')">📍 Map</button>
       <button class="mar-sub-tab active" data-sub="all" onclick="setMarathonsSub('all')">📋 All Marathons</button>
+      <button class="mar-sub-tab" data-sub="countries" onclick="setMarathonsSub('countries')">🌍 Visited Map</button>
+      <button class="mar-sub-tab" data-sub="map" onclick="setMarathonsSub('map')">📍 Race Map</button>
     </div>
     <div id="marathons-subcontent" style="display:flex;flex-direction:column;gap:10px;"></div>`;
   await loadMarathons();
@@ -3651,7 +3651,7 @@ function setMarathonsSub(sub) {
 
   if (sub === 'countries') {
     area.innerHTML = `
-      <div id="mar-world-map-container" style="border-radius:12px;overflow:hidden;border:1px solid var(--border);background:var(--card);height:calc(100vh - 540px);min-height:260px;">
+      <div id="mar-world-map-container" style="border-radius:12px;overflow:hidden;border:1px solid var(--border);background:var(--card);height:calc(100vh - 400px);min-height:520px;">
         <div style="padding:20px;text-align:center;color:var(--muted);font-size:13px;">Loading map...</div>
       </div>
       <div style="display:flex;align-items:center;gap:16px;font-size:12px;color:var(--muted);">
@@ -3661,7 +3661,7 @@ function setMarathonsSub(sub) {
 
   } else if (sub === 'map') {
     area.innerHTML = `
-      <div id="mar-map-container" style="border-radius:12px;overflow:hidden;border:1px solid var(--border);background:var(--card);height:calc(100vh - 540px);min-height:260px;">
+      <div id="mar-map-container" style="border-radius:12px;overflow:hidden;border:1px solid var(--border);background:var(--card);height:calc(100vh - 400px);min-height:520px;">
         <div style="padding:20px;text-align:center;color:var(--muted);font-size:13px;">Loading map...</div>
       </div>
       <div style="display:flex;align-items:center;gap:16px;font-size:12px;color:var(--muted);">
@@ -4165,6 +4165,65 @@ async function submitMarathonResultForm(raceId) {
   refreshMarathons();
 }
 
+// ── Half Marathons tab on the home page: All / Visited Map / Race Map (same layout as Marathons) ──
+async function renderHalfMarathonsTab(content) {
+  content.innerHTML = `
+    <div class="mar-subtabs">
+      <button class="mar-sub-tab hm-sub-tab active" data-sub="all" onclick="setHalfMarathonsSub('all')">📋 All Half Marathons</button>
+      <button class="mar-sub-tab hm-sub-tab" data-sub="countries" onclick="setHalfMarathonsSub('countries')">🌍 Visited Map</button>
+      <button class="mar-sub-tab hm-sub-tab" data-sub="map" onclick="setHalfMarathonsSub('map')">📍 Race Map</button>
+    </div>
+    <div id="hm-subcontent" style="display:flex;flex-direction:column;gap:10px;"></div>`;
+  setHalfMarathonsSub('all');
+}
+
+// Countries where at least one half marathon was completed
+async function hmCompletedCountryIds() {
+  const { data: races } = await sb.from('half_marathon_races').select('id, cities(country_id)');
+  const { data: res } = await sb.from('half_marathon_results').select('race_id');
+  const done = new Set((res || []).map(r => r.race_id));
+  const ids = new Set();
+  (races || []).forEach(r => { if (done.has(r.id) && r.cities && r.cities.country_id) ids.add(r.cities.country_id); });
+  return ids;
+}
+
+async function setHalfMarathonsSub(sub) {
+  document.querySelectorAll('.hm-sub-tab').forEach(b => b.classList.toggle('active', b.dataset.sub === sub));
+  const area = document.getElementById('hm-subcontent');
+  if (!area) return;
+  const box = (id) => `<div id="${id}" style="border-radius:12px;overflow:hidden;border:1px solid var(--border);background:var(--card);height:calc(100vh - 360px);min-height:520px;">
+        <div style="padding:20px;text-align:center;color:var(--muted);font-size:13px;">Loading map...</div></div>`;
+  if (sub === 'countries') {
+    area.innerHTML = box('hm-world-map-container') + `
+      <div style="display:flex;align-items:center;gap:16px;font-size:12px;color:var(--muted);">
+        <span style="display:flex;align-items:center;gap:6px;"><span style="width:12px;height:12px;border-radius:2px;background:#16a34a;display:inline-block;"></span>Half Marathon completed</span>
+        <span style="display:flex;align-items:center;gap:6px;"><span style="width:12px;height:12px;border-radius:2px;background:#e1e0d9;border:0.5px solid #c3c2b7;display:inline-block;"></span>Not yet</span>
+      </div>`;
+    const ids = await hmCompletedCountryIds();
+    if (!document.getElementById('hm-world-map-container')) return;
+    loadWorldMap('hm-world-map-container', { countryIds: ids });
+  } else if (sub === 'map') {
+    area.innerHTML = box('hm-map-container') + `
+      <div style="display:flex;align-items:center;gap:16px;font-size:12px;color:var(--muted);">
+        <span style="display:flex;align-items:center;gap:6px;"><span style="width:12px;height:12px;border-radius:50%;background:#22c55e;display:inline-block;"></span>Half Marathon completed</span>
+      </div>`;
+    loadHMMap();
+  } else {
+    area.innerHTML = `
+      <div id="hm-stats-panel"></div>
+      <div class="pk-filters" id="hm-filters-bar"></div>
+      <div id="hm-table-container">Loading...</div>`;
+    await renderHalfMarathonTable({ cityId: null });
+  }
+}
+
+// After saving a half marathon / result: stay on the Half Marathons tab if it is open, otherwise redraw the page
+function refreshHalfMarathonsView() {
+  const active = document.querySelector('.hm-sub-tab.active');
+  if (active && document.getElementById('hm-subcontent')) { setHalfMarathonsSub(active.dataset.sub); loadHeaderStats(); return; }
+  render(); loadHeaderStats();
+}
+
 function setHomeTab(btn, tab) {
   document.querySelectorAll('.home-tab').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
@@ -4208,14 +4267,7 @@ function setHomeTab(btn, tab) {
     loadStatesMap('AU');
 
   } else if (tab === 'halfmarathons') {
-    content.innerHTML = `
-      <div id="hm-map-container" style="border-radius:12px;overflow:hidden;border:1px solid var(--border);height:calc(100vh - 420px);min-height:220px;">
-        <div style="padding:20px;text-align:center;color:var(--muted);font-size:13px;">Loading map...</div>
-      </div>
-      <div style="display:flex;align-items:center;gap:16px;font-size:12px;color:var(--muted);">
-        <span style="display:flex;align-items:center;gap:6px;"><span style="width:12px;height:12px;border-radius:50%;background:#22c55e;display:inline-block;"></span>Half Marathon completed</span>
-      </div>`;
-    loadHMMap();
+    renderHalfMarathonsTab(content);
 
   } else if (tab === 'parkruns') {
     content.innerHTML = `
@@ -7206,7 +7258,7 @@ async function submitHalfMarathonRaceForm(cityId) {
   }
   delete hmRacesByCity[cityId];
   statsLoaded = false;
-  closeModal(); render();
+  closeModal(); refreshHalfMarathonsView();
 }
 
 // ════════════════════════════════════════
@@ -7426,7 +7478,7 @@ async function submitHalfMarathonResultForm(raceId) {
 
   delete hmResultsCache[raceId];
   statsLoaded = false;
-  closeModal(); render(); loadHeaderStats();
+  closeModal(); refreshHalfMarathonsView();
 }
 
 loadHeaderStats();
