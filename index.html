@@ -4633,6 +4633,63 @@ async function submitWalkForm(walkId) {
   refreshWalks();
 }
 
+// ── Parkruns tab on the home page: All / Visited Map / Race Map (same layout as Marathons and Half Marathons) ──
+async function renderParkrunsTab(content) {
+  await loadRegionsAndCountries();
+  content.innerHTML = `
+    <div class="mar-subtabs">
+      <button class="mar-sub-tab pk-sub-tab active" data-sub="all" onclick="setParkrunsSub('all')">📋 All Parkruns</button>
+      <button class="mar-sub-tab pk-sub-tab" data-sub="countries" onclick="setParkrunsSub('countries')">🌍 Visited Map</button>
+      <button class="mar-sub-tab pk-sub-tab" data-sub="map" onclick="setParkrunsSub('map')">📍 Race Map</button>
+    </div>
+    <div id="pk-subcontent" style="display:flex;flex-direction:column;gap:10px;"></div>`;
+  setParkrunsSub('all');
+}
+
+// Countries where at least one parkrun was completed
+async function pkCompletedCountryIds() {
+  const { data: locs } = await sb.from('parkrun_locations').select('id, cities(country_id)');
+  const { data: res } = await sb.from('parkrun_results').select('location_id');
+  const done = new Set((res || []).map(r => r.location_id));
+  const ids = new Set();
+  (locs || []).forEach(l => { if (done.has(l.id) && l.cities && l.cities.country_id) ids.add(l.cities.country_id); });
+  return ids;
+}
+
+async function setParkrunsSub(sub) {
+  document.querySelectorAll('.pk-sub-tab').forEach(b => b.classList.toggle('active', b.dataset.sub === sub));
+  const area = document.getElementById('pk-subcontent');
+  if (!area) return;
+  const box = id => `<div id="${id}" style="border-radius:12px;overflow:hidden;border:1px solid var(--border);background:var(--card);height:calc(100vh - 360px);min-height:520px;">
+      <div style="padding:20px;text-align:center;color:var(--muted);font-size:13px;">Loading map...</div></div>`;
+  const dot = (color, label) => `<span style="display:flex;align-items:center;gap:6px;"><span style="width:12px;height:12px;border-radius:50%;background:${color};display:inline-block;"></span>${label}</span>`;
+  const sq  = (color, label, border) => `<span style="display:flex;align-items:center;gap:6px;"><span style="width:12px;height:12px;border-radius:2px;background:${color};${border ? 'border:0.5px solid #c3c2b7;' : ''}display:inline-block;"></span>${label}</span>`;
+  if (sub === 'countries') {
+    area.innerHTML = box('pk-world-map-container') + `
+      <div style="display:flex;align-items:center;gap:16px;font-size:12px;color:var(--muted);">${sq('#16a34a', 'Parkrun completed')}${sq('#e1e0d9', 'Not yet', true)}</div>`;
+    const ids = await pkCompletedCountryIds();
+    if (!document.getElementById('pk-world-map-container')) return;
+    loadWorldMap('pk-world-map-container', { countryIds: ids });
+  } else if (sub === 'map') {
+    area.innerHTML = box('pk-map-container') + `
+      <div style="display:flex;align-items:center;gap:16px;font-size:12px;color:var(--muted);">${dot('#22c55e', 'Parkrun completed')}${dot('#8b5cf6', 'Still to run')}</div>`;
+    loadPKMap();
+  } else {
+    area.innerHTML = `
+      <div id="pk-stats-panel"></div>
+      <div class="pk-filters" id="pk-filters-bar"></div>
+      <div id="pk-table-container">Loading...</div>`;
+    await renderParkrunTable({ cityId: null });
+  }
+}
+
+// After saving a parkrun / result: stay on the Parkruns tab if it is open, otherwise redraw the page
+function refreshParkrunsView() {
+  const active = document.querySelector('.pk-sub-tab.active');
+  if (active && document.getElementById('pk-subcontent')) { setParkrunsSub(active.dataset.sub); loadHeaderStats(); return; }
+  render(); loadHeaderStats();
+}
+
 // ── Half Marathons tab on the home page: All / Visited Map / Race Map (same layout as Marathons) ──
 async function renderHalfMarathonsTab(content) {
   content.innerHTML = `
@@ -4743,14 +4800,7 @@ function setHomeTab(btn, tab) {
     renderHalfMarathonsTab(content);
 
   } else if (tab === 'parkruns') {
-    content.innerHTML = `
-      <div id="pk-map-container" style="border-radius:12px;overflow:hidden;border:1px solid var(--border);height:calc(100vh - 420px);min-height:220px;">
-        <div style="padding:20px;text-align:center;color:var(--muted);font-size:13px;">Loading map...</div>
-      </div>
-      <div style="display:flex;align-items:center;gap:16px;font-size:12px;color:var(--muted);">
-        <span style="display:flex;align-items:center;gap:6px;"><span style="width:12px;height:12px;border-radius:50%;background:#22c55e;display:inline-block;"></span>Parkruns completed</span>
-      </div>`;
-    loadPKMap();
+    renderParkrunsTab(content);
   }
 }
 
@@ -5027,13 +5077,22 @@ async function loadPKMap() {
     attribution: '© OpenStreetMap contributors', maxZoom: 19
   }).addTo(map);
 
-  const greenIcon = L.divIcon({
+  const pkPin = fill => L.divIcon({
     className: '',
     html: `<svg width="28" height="40" viewBox="0 0 28 40" xmlns="http://www.w3.org/2000/svg">
-      <path d="M14 0C6.27 0 0 6.27 0 14c0 9.33 14 26 14 26S28 23.33 28 14C28 6.27 21.73 0 14 0z" fill="#22c55e" stroke="#fff" stroke-width="2"/>
+      <path d="M14 0C6.27 0 0 6.27 0 14c0 9.33 14 26 14 26S28 23.33 28 14C28 6.27 21.73 0 14 0z" fill="${fill}" stroke="#fff" stroke-width="2"/>
       <circle cx="14" cy="14" r="6" fill="#fff"/>
     </svg>`,
     iconSize: [28, 40], iconAnchor: [14, 40], popupAnchor: [0, -42],
+  });
+  const greenIcon = pkPin('#22c55e'), purpleIcon = pkPin('#8b5cf6');
+
+  // Registered locations with no run yet = still to run (purple)
+  (pkLocs||[]).filter(l => !locData[l.id]).forEach(l => {
+    L.marker([l.latitude, l.longitude], { icon: purpleIcon }).addTo(map).bindPopup(
+      `<div style="min-width:200px;font-family:-apple-system,sans-serif;">
+        <div style="font-size:15px;font-weight:800;color:#1a1a1a;margin-bottom:2px;">🏃 ${l.name}</div>
+        <div style="font-size:12px;color:#8b5cf6;margin-top:4px;">Still to run</div></div>`, { maxWidth: 280 });
   });
 
   Object.values(locData).forEach(loc => {
@@ -6419,9 +6478,9 @@ async function renderParkrunTable({ cityId = null } = {}) {
   const allResults = results || [];
 
   // Build country lookup for global view (state already comes from city)
-  const countryNames = {};
+  const countryNames = {}, countryFlags = {};
   if (!cityId && countriesCache) {
-    countriesCache.forEach(c => countryNames[c.id] = c.name);
+    countriesCache.forEach(c => { countryNames[c.id] = c.name; countryFlags[c.id] = c.flag_emoji || ''; });
   }
 
   // Build flat rows: one row per result (done), plus one row per location with zero results (pending)
@@ -6431,9 +6490,10 @@ async function renderParkrunTable({ cityId = null } = {}) {
     const cityName = loc.cities ? loc.cities.name : '';
     const stateName = loc.cities ? loc.cities.state : '';
     const countryName = loc.cities ? countryNames[loc.cities.country_id] : '';
+    const countryFlag = loc.cities ? (countryFlags[loc.cities.country_id] || '') : '';
 
     if (locResults.length === 0) {
-      rows.push({ done: false, loc, cityName, stateName, countryName, result: null, allResults: [] });
+      rows.push({ done: false, loc, cityName, stateName, countryName, countryFlag, result: null, allResults: [] });
     } else {
       function toSecsLocal(t) {
         if (!t) return Infinity;
@@ -6444,7 +6504,7 @@ async function renderParkrunTable({ cityId = null } = {}) {
       // One row per result, sorted by date desc
       locResults.sort((a, b) => (b.run_date || '').localeCompare(a.run_date || ''));
       locResults.forEach((result, idx) => {
-        rows.push({ done: true, loc, cityName, stateName, countryName, result, allResults: locResults, runCount: locResults.length, isBest: result === best, isFirst: idx === 0 });
+        rows.push({ done: true, loc, cityName, stateName, countryName, countryFlag, result, allResults: locResults, runCount: locResults.length, isBest: result === best, isFirst: idx === 0 });
       });
     }
   });
@@ -6727,7 +6787,7 @@ function renderParkrunTableHTML(rows, { showLocationCol }) {
           <tr>
             <th></th>
             <th>Parkrun</th>
-            ${showLocationCol ? `<th>State</th><th class="pk-th-left">City</th>` : ''}
+            ${showLocationCol ? `<th>State</th><th class="pk-th-left">City</th><th class="pk-th-left">Country</th>` : ''}
             <th>Date</th>
             <th style="border-left:2px solid var(--border);color:#b45309">Time</th>
             <th style="color:#b45309">Pace</th>
@@ -6761,7 +6821,7 @@ function renderParkrunTableHTML(rows, { showLocationCol }) {
             <tr class="${rowClass}">
               <td>${dot}</td>
               <td class="pk-name">${toTitleCase(row.loc.name)}</td>
-              ${showLocationCol ? `<td class="pk-state">${row.stateName || '–'}</td><td class="pk-cityname">${toTitleCase(row.cityName) || '–'}</td>` : ''}
+              ${showLocationCol ? `<td class="pk-state">${row.stateName || '–'}</td><td class="pk-cityname">${toTitleCase(row.cityName) || '–'}</td><td style="text-align:left;white-space:nowrap">${smallFlagImg(row.countryFlag, row.countryName)}${row.countryName || '–'}</td>` : ''}
               <td>${row.done ? formatDate(r.run_date) : '–'}</td>
               <td class="pk-time" style="border-left:2px solid var(--border)">${row.done ? r.finish_time : '–'}</td>
               <td >${row.done ? (r.pace || '–') : '–'}</td>
@@ -7042,7 +7102,7 @@ async function submitParkrunLocationForm(cityId) {
   delete parkrunLocationsByCity[cityId];
   statsLoaded = false;
   closeModal();
-  render();
+  refreshParkrunsView();
 }
 
 // ════════════════════════════════════════
@@ -7244,8 +7304,7 @@ async function submitParkrunResultForm(locationId) {
   delete parkrunResultsCache[locationId];
   statsLoaded = false;
   closeModal();
-  render();
-  loadHeaderStats();
+  refreshParkrunsView();
 }
 
 
