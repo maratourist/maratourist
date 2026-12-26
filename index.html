@@ -973,10 +973,13 @@
   .hub-table { width: 100%; border-collapse: collapse; font-size: 12.5px; table-layout: fixed; }
   .hub-table th.hub-left, .hub-table td.hub-left { text-align: left; padding-left: 12px; }
   .hub-table td { overflow-wrap: anywhere; }
-  .hub-table th { background: var(--bg); color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px;
+  .hub-table th { background: var(--bg); color: var(--muted); font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.2px;
     padding: 10px 4px; text-align: center; vertical-align: middle; line-height: 1.25; border-bottom: 2px solid var(--border); }
   .hub-table td { padding: 9px 4px; text-align: center; vertical-align: middle; border-bottom: 1px solid var(--border); }
   .hub-table .tag { white-space: nowrap; }
+  .hub-act { font-weight: 700; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .hub-act-sep { color: var(--muted); opacity: .55; margin: 0 3px; font-weight: 400; }
+  .hub-act-tot { color: var(--muted); }
   .hub-table tbody tr { cursor: pointer; transition: background 0.12s; }
   .hub-table tbody tr:last-child td { border-bottom: none; }
   .hub-table tbody tr.hub-visited { background: #edfaf3; }
@@ -4316,8 +4319,9 @@ function hubActCell(cs, a) {
   cs = cs || {};
   const d = cs[a.done] || 0, t = Math.max(cs[a.total] || 0, d);
   if (!t) return '<span style="color:var(--muted)">–</span>';
+  // done / total: same size and weight, only the colour changes
   const col = d > 0 ? (d === t ? 'var(--green)' : 'var(--text)') : '#8b5cf6';
-  return '<b style="color:' + col + '">' + d + '</b><span style="color:var(--muted)">/' + t + '</span>';
+  return '<span class="hub-act"><span style="color:' + col + '">' + d + '</span><span class="hub-act-sep">/</span><span class="hub-act-tot">' + t + '</span></span>';
 }
 // Country population is stored in millions; shown as a full number (e.g. 216,000,000)
 function hubPopM(m) {
@@ -4552,9 +4556,9 @@ function applyCountryFilters() {
       <td style="white-space:nowrap">${walkEsc(c.capital || '–')}</td>
       <td>${hubPopM(c.population_millions)}</td>
       <td>${hubStatusTag(visited, pending)}</td>
-      <td>${cs.cities > 0 ? `<b>${cs.citiesVisited || 0}</b><span style="color:var(--muted)">/${cs.cities}</span>` : '<span style="color:var(--muted)">–</span>'}</td>
+      <td>${cs.cities > 0 ? `<span class="hub-act"><span style="color:${(cs.citiesVisited || 0) > 0 ? 'var(--text)' : '#8b5cf6'}">${cs.citiesVisited || 0}</span><span class="hub-act-sep">/</span><span class="hub-act-tot">${cs.cities}</span></span>` : '<span style="color:var(--muted)">–</span>'}</td>
       ${HUB_ACTIVITIES.map(a => `<td>${hubActCell(cs, a)}</td>`).join('')}</tr>`).join('');
-  el.innerHTML = '<div class="hub-table-wrap"><table class="hub-table">' + hubCols([15, 11, 12, 11, 8], 5) + '<thead><tr>'
+  el.innerHTML = '<div class="hub-table-wrap"><table class="hub-table">' + hubCols([13, 9.5, 10, 10.5, 7.5], 5) + '<thead><tr>'
     + hubTh('countries', 'name', 'Country', 'hub-left') + hubTh('countries', 'continent', 'Continent')
     + hubTh('countries', 'capital', 'Capital') + hubTh('countries', 'pop', 'Population', '', 'desc')
     + hubTh('countries', 'status', 'Status', '', 'desc') + hubTh('countries', 'cities', '🏙️ Cities', '', 'desc')
@@ -4660,7 +4664,7 @@ function applyCityFilters() {
       <td>${city.population ? Number(city.population).toLocaleString('en-US') : '–'}</td>
       <td>${hubStatusTag(visited, pending)}</td>
       ${HUB_ACTIVITIES.map(a => `<td>${hubActCell(cs, a)}</td>`).join('')}</tr>`).join('');
-  el.innerHTML = '<div class="hub-table-wrap"><table class="hub-table">' + hubCols([16, 9, 15, 10, 10, 8], 4) + '<thead><tr>'
+  el.innerHTML = '<div class="hub-table-wrap"><table class="hub-table">' + hubCols([14, 7.5, 13, 8.5, 9, 7], 4) + '<thead><tr>'
     + hubTh('cities', 'name', 'City', 'hub-left') + hubTh('cities', 'state', 'State') + hubTh('cities', 'country', 'Country', 'hub-left') + hubTh('cities', 'continent', 'Continent')
     + hubTh('cities', 'pop', 'Population', '', 'desc') + hubTh('cities', 'status', 'Status', '', 'desc')
     + HUB_ACTIVITIES.map(a => hubTh('cities', a.key, a.icon + ' ' + a.label, '', 'desc')).join('')
