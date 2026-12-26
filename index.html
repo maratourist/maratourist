@@ -1144,6 +1144,20 @@
   .ct-chip.off{opacity:.45;border-style:dashed;} button.ct-chip:not(:disabled){cursor:pointer;} button.ct-chip.off:hover{opacity:.9;}
   .ct-add{font-family:inherit;font-size:12px;font-weight:700;padding:6px 12px;border-radius:99px;border:1.5px dashed var(--border);background:none;color:var(--muted);cursor:pointer;}
   .cm-more{margin-top:14px;} .cm-more summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--muted);margin-bottom:12px;}
+  .ct-chip small{opacity:.55;font-weight:700;margin-left:3px;}
+  .cm-score{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px 20px;box-shadow:var(--shadow);}
+  .cm-score-top{display:flex;gap:36px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px;}
+  .cm-score-big{font-family:'Barlow Condensed',sans-serif;font-size:54px;font-weight:800;line-height:1;color:#7c3aed;} .cm-score-big.sm{font-size:32px;color:var(--text);}
+  .cm-score-l{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-top:3px;}
+  .cm-score-grid{display:grid;grid-template-columns:1.4fr 1fr;gap:26px;} @media(max-width:800px){.cm-score-grid{grid-template-columns:1fr;}}
+  .cm-sc-row{display:grid;grid-template-columns:150px 44px 1fr 150px;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--border);font-size:13px;}
+  .cm-sc-row:first-child{border-top:none;} .cm-sc-name{font-weight:700;} .cm-sc-have{color:var(--muted);font-variant-numeric:tabular-nums;text-align:right;}
+  .cm-sc-bar{height:6px;background:var(--border);border-radius:99px;overflow:hidden;} .cm-sc-bar div{height:100%;background:#7c3aed;border-radius:99px;}
+  .cm-sc-pts{font-weight:800;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;} .cm-sc-pts em,.cm-sc-nb em{font-style:normal;font-weight:600;font-size:11px;color:var(--muted);}
+  .cm-sc-nb{display:grid;grid-template-columns:1fr 60px 60px;gap:8px;padding:5px 0;border-top:1px solid var(--border);font-size:13px;}
+  .cm-sc-nb.head{font-size:10.5px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);border-top:none;} .cm-sc-v,.cm-sc-p{text-align:right;font-variant-numeric:tabular-nums;} .cm-sc-p{font-weight:800;}
+  .tm-row{display:grid;grid-template-columns:52px 1fr 90px 34px;gap:8px;margin-bottom:6px;align-items:center;} .tm-row.head{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;}
+  .tm-del{border:none;background:none;cursor:pointer;font-size:15px;opacity:.6;} .tm-del:hover{opacity:1;}
   .cm-ev-add{margin-top:8px;border:1.5px dashed var(--border);background:none;border-radius:8px;padding:6px;font-size:12px;font-weight:700;color:var(--muted);cursor:pointer;}
   .cm-ev-add:hover{border-color:var(--ev);color:var(--ev);}
   .cm-about{display:grid;grid-template-columns:1fr;gap:14px;}
@@ -2478,55 +2492,168 @@ function cpEventPanels(ev) {
 }
 
 // ═══════════════════════════════════════════════════════════
-// CITY FEATURES (tags) — what a city has: airports, trains, ferries, capital status…
-// Tables: city_tag_defs (the catalogue, grows as we go) and city_tags (which city has which tag)
+// CITY FEATURES (tags) + SCORE
+//  · each tag has points (editable) · category bonus · automatic tiers (population, tourists, GDP)
+//  · Numbeo indices: relative points — the best city of the database = 1000, the others proportional
+// Tables: city_tag_defs (catalogue), city_tags (which city has which tag), city_profile (numbers)
 // ═══════════════════════════════════════════════════════════
 const CT_CATS = [
-  { id: 'transport',  title: '🚉 Getting around' },
-  { id: 'status',     title: '🏛️ Status & rank' },
-  { id: 'geography',  title: '🌊 Geography' },
-  { id: 'experience', title: '🎭 Things to do' }
+  { id: 'transport',  title: '🚉 Transport',        short: 'Transport' },
+  { id: 'status',     title: '🏛️ Status & power',   short: 'Status' },
+  { id: 'geography',  title: '🌊 Geography',        short: 'Geography' },
+  { id: 'experience', title: '🎭 Culture & fun',    short: 'Culture' },
+  { id: 'economy',    title: '💼 Economy',          short: 'Economy' },
+  { id: 'running',    title: '🏃 Running & sport',  short: 'Running' },
+  { id: 'visitor',    title: '🧳 Visitor-friendly', short: 'Visitor' }
 ];
-let cityTagDefs = [], cityTagMap = {}, cityTagsLoaded = false;
+// Numbeo indices. w = weight in our Quality-of-Life score; inv = lower is better; info = shown only, no points
+const NB_FIELDS = [
+  { k: 'numbeo_qol',        l: 'Quality of Life',          info: true },
+  { k: 'numbeo_purchasing', l: 'Purchasing Power',         w: 1 },
+  { k: 'numbeo_safety',     l: 'Safety',                   w: 2 },
+  { k: 'numbeo_health',     l: 'Health Care',              w: 1 },
+  { k: 'numbeo_climate',    l: 'Climate',                  w: 1 },
+  { k: 'numbeo_cost',       l: 'Cost of Living',           info: true },
+  { k: 'numbeo_property',   l: 'Property Price to Income', info: true },
+  { k: 'numbeo_traffic',    l: 'Traffic Commute Time',     w: 1, inv: true },
+  { k: 'numbeo_pollution',  l: 'Pollution',                w: 1, inv: true }
+];
+const CT_BONUS = [[0.8, 0.25], [0.5, 0.10]];   // share of the category's tags → bonus on the category points
+const AUTO_TIERS = {
+  pop:  { emoji: '👥', tiers: [[10e6, 800, '10M+ people'], [5e6, 500, '5M+ people'], [1e6, 300, '1M+ people'], [250e3, 100, '250k+ people'], [50e3, 20, '50k+ people']] },
+  tour: { emoji: '🧳', tiers: [[20, 750, '20M+ visitors/yr'], [10, 500, '10M+ visitors/yr'], [5, 300, '5M+ visitors/yr'], [1, 150, '1M+ visitors/yr'], [0.1, 50, '100k+ visitors/yr']] },
+  gdp:  { emoji: '💰', tiers: [[1000, 600, 'GDP US$1T+'], [500, 400, 'GDP US$500B+'], [100, 200, 'GDP US$100B+'], [50, 100, 'GDP US$50B+']] }
+};
+let cityTagDefs = [], cityTagMap = {}, cityProfileMap = {}, cityPopMap = {}, cityTagsLoaded = false, _nbMax = null;
+const ctFmt = n => Math.round(n).toLocaleString('en-US');
+
 async function loadCityTags(force) {
   if (cityTagsLoaded && !force) return;
-  const [d, m] = await Promise.all([
+  const [d, m, pr] = await Promise.all([
     sb.from('city_tag_defs').select('*').order('sort_order').order('label'),
-    sb.from('city_tags').select('city_id, tag_id')
+    sb.from('city_tags').select('city_id, tag_id'),
+    sb.from('city_profile').select('*')
   ]);
   cityTagDefs = d.data || [];
   cityTagMap = {};
   (m.data || []).forEach(r => { (cityTagMap[r.city_id] = cityTagMap[r.city_id] || new Set()).add(r.tag_id); });
+  cityProfileMap = {};
+  (pr.data || []).forEach(r => { cityProfileMap[r.city_id] = r; });
+  // populations of the cities that have data (needed for the automatic tier and for the ranking)
+  const ids = [...new Set(Object.keys(cityTagMap).concat(Object.keys(cityProfileMap)))].map(Number);
+  cityPopMap = {};
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data } = await sb.from('cities').select('id, population').in('id', ids.slice(i, i + 200));
+    (data || []).forEach(c => { cityPopMap[c.id] = c.population; });
+  }
+  _nbMax = null;
   cityTagsLoaded = true;
 }
-// Automatic feature from the population (only the highest tier is shown)
-function cityAutoTags(pop) {
-  pop = Number(pop) || 0;
-  if (pop >= 10e6) return [{ emoji: '🌆', label: '10M+ people' }];
-  if (pop >= 5e6)  return [{ emoji: '🌆', label: '5M+ people' }];
-  if (pop >= 1e6)  return [{ emoji: '🌆', label: '1M+ people' }];
-  if (pop >= 250e3) return [{ emoji: '🏙️', label: '250k+ people' }];
-  return [];
+const ctGood = (f, v) => f.inv ? Math.max(0, 100 - Number(v)) : Number(v);
+function nbMaxes() {
+  if (_nbMax) return _nbMax;
+  _nbMax = {};
+  NB_FIELDS.filter(f => !f.info).forEach(f => {
+    _nbMax[f.k] = Math.max(0, ...Object.values(cityProfileMap).filter(p => p[f.k] != null && p[f.k] !== '').map(p => ctGood(f, p[f.k])));
+  });
+  return _nbMax;
 }
-const cityFeatureCount = city => ((cityTagMap[city.id] && cityTagMap[city.id].size) || 0) + cityAutoTags(city.population).length;
+function cityAutoTags(city) {
+  const p = cityProfileMap[city.id] || {}, pop = city.population != null ? city.population : cityPopMap[city.id];
+  const out = [];
+  const pick = (key, v) => {
+    if (v == null || v === '') return;
+    const t = AUTO_TIERS[key].tiers.find(x => Number(v) >= x[0]);
+    if (t) out.push({ emoji: AUTO_TIERS[key].emoji, label: t[2], pts: t[1] });
+  };
+  pick('pop', pop); pick('tour', p.tourists_millions); pick('gdp', p.gdp_billion_usd);
+  return out;
+}
+function numbeoScore(cityId) {
+  const p = cityProfileMap[cityId], mx = nbMaxes();
+  const parts = []; let sw = 0, sp = 0;
+  if (p) NB_FIELDS.filter(f => !f.info).forEach(f => {
+    const v = p[f.k];
+    if (v == null || v === '') return;
+    const pts = mx[f.k] > 0 ? 1000 * ctGood(f, v) / mx[f.k] : 0;
+    parts.push({ f, v: Number(v), pts }); sw += f.w; sp += pts * f.w;
+  });
+  return { score: sw ? sp / sw : null, parts };
+}
+// Full score of a city: tags (with category bonus) + automatic tiers + Numbeo
+function cityScore(city) {
+  const have = cityTagMap[city.id] || new Set();
+  const cats = CT_CATS.map(cat => {
+    const defs = cityTagDefs.filter(d => d.category === cat.id);
+    const mine = defs.filter(d => have.has(d.id));
+    const base = mine.reduce((n, d) => n + (d.points || 0), 0);
+    const frac = defs.length ? mine.length / defs.length : 0;
+    const rate = (CT_BONUS.find(b => frac >= b[0]) || [0, 0])[1];
+    const bonus = Math.round(base * rate);
+    const max = defs.reduce((n, d) => n + (d.points || 0), 0);
+    return { ...cat, have: mine.length, count: defs.length, base, bonus, total: base + bonus, max: max * (1 + CT_BONUS[0][1]) };
+  });
+  const auto = cityAutoTags(city), autoPts = auto.reduce((n, a) => n + a.pts, 0);
+  const nb = numbeoScore(city.id);
+  const tagsPts = cats.reduce((n, c) => n + c.total, 0) + autoPts;
+  return { cats, auto, autoPts, nb, tagsPts, nbPts: nb.score || 0, total: Math.round(tagsPts + (nb.score || 0)) };
+}
+// Cities that have any tag or any profile number are "ranked"
+function ctRankedIds() {
+  return [...new Set(Object.keys(cityTagMap).filter(k => cityTagMap[k].size).concat(Object.keys(cityProfileMap)))].map(Number);
+}
+function cityRankInfo(city) {
+  const ids = ctRankedIds();
+  const list = ids.map(id => ({ id, t: cityScore({ id, population: cityPopMap[id] }).total })).sort((a, b) => b.t - a.t);
+  const i = list.findIndex(x => x.id === city.id);
+  return { rank: i >= 0 ? i + 1 : null, of: list.length };
+}
+const cityFeatureCount = city => ((cityTagMap[city.id] && cityTagMap[city.id].size) || 0) + cityAutoTags(city).length;
 
 function cpFeatureSection(city) {
   const admin = isAdmin(), have = cityTagMap[city.id] || new Set();
+  const auto = cityAutoTags(city);
+  const autoChips = auto.length ? `<div class="cm-card" style="grid-column:1/-1"><div class="cm-card-title">📊 Automatic <span class="ct-n">${auto.length}</span></div><div class="ct-chips">`
+    + auto.map(a => `<span class="ct-chip on auto" title="Automatic tier · +${a.pts} pts">${a.emoji} ${walkEsc(a.label)}</span>`).join('') + '</div></div>' : '';
   const cards = CT_CATS.map(cat => {
     const defs = cityTagDefs.filter(d => d.category === cat.id);
-    const auto = cat.id === 'status' ? cityAutoTags(city.population) : [];
-    const chips = auto.map(a => `<span class="ct-chip on auto" title="Automatic, from the population">${a.emoji} ${walkEsc(a.label)}</span>`).join('')
-      + defs.filter(d => admin || have.has(d.id)).map(d => {
-        const on = have.has(d.id);
-        return `<button class="ct-chip ${on ? 'on' : 'off'}" ${admin ? `onclick="toggleCityTag(${city.id},${d.id})" title="${on ? 'Click to remove' : 'Click to add'}"` : 'disabled'}>${d.emoji || '•'} ${walkEsc(d.label)}</button>`;
-      }).join('');
-    const n = defs.filter(d => have.has(d.id)).length + auto.length;
+    const chips = defs.filter(d => admin || have.has(d.id)).map(d => {
+      const on = have.has(d.id);
+      return `<button class="ct-chip ${on ? 'on' : 'off'}" ${admin ? `onclick="toggleCityTag(${city.id},${d.id})"` : 'disabled'} title="+${d.points || 0} pts${admin ? (on ? ' · click to remove' : ' · click to add') : ''}">${d.emoji || '•'} ${walkEsc(d.label)}${admin ? ` <small>${d.points || 0}</small>` : ''}</button>`;
+    }).join('');
+    const n = defs.filter(d => have.has(d.id)).length;
     if (!chips && !admin) return '';
-    return `<div class="cm-card"><div class="cm-card-title">${cat.title}<span class="ct-n">${n}</span></div>
+    return `<div class="cm-card"><div class="cm-card-title">${cat.title}<span class="ct-n">${n}/${defs.length}</span></div>
       <div class="ct-chips">${chips || '<span class="cm-ev-empty">Nothing tagged yet</span>'}
         <button class="ct-add admin-only" onclick="openNewTagForm('${cat.id}')">+ New</button></div></div>`;
   }).join('');
-  return cards ? '<div class="cm-cards">' + cards + '</div>' : '<div class="cm-numbers-empty">No features tagged yet.</div>';
+  return '<div class="admin-only" style="text-align:right;margin:-6px 0 10px"><button class="ct-add" onclick="openTagManager()">⚙️ Manage tags &amp; points</button></div>'
+    + (cards || autoChips ? '<div class="cm-cards">' + autoChips + cards + '</div>' : '<div class="cm-numbers-empty">No features tagged yet.</div>');
+}
+
+function cpScoreSection(city) {
+  const s = cityScore(city), rk = cityRankInfo(city);
+  if (s.total <= 0) return '<div class="cm-numbers-empty">No score yet — tag what the city has and add the Numbeo indices in “✏️ Edit city profile”.</div>';
+  const catRows = s.cats.map(c => `<div class="cm-sc-row"><span class="cm-sc-name">${c.title}</span><span class="cm-sc-have">${c.have}/${c.count}</span>
+      <div class="cm-sc-bar"><div style="width:${c.max ? Math.min(100, c.total / c.max * 100) : 0}%"></div></div>
+      <span class="cm-sc-pts">${ctFmt(c.total)}${c.bonus ? ` <em>incl. +${ctFmt(c.bonus)} bonus</em>` : ''}</span></div>`).join('');
+  const autoRow = `<div class="cm-sc-row"><span class="cm-sc-name">📊 Automatic</span><span class="cm-sc-have">${s.auto.length}</span><div class="cm-sc-bar"><div style="width:${Math.min(100, s.autoPts / 2000 * 100)}%"></div></div><span class="cm-sc-pts">${ctFmt(s.autoPts)}</span></div>`;
+  const nbRows = s.nb.parts.length
+    ? s.nb.parts.map(x => `<div class="cm-sc-nb"><span>${x.f.l}${x.f.w > 1 ? ' <em>×' + x.f.w + '</em>' : ''}</span><span class="cm-sc-v">${x.v}</span><span class="cm-sc-p">${ctFmt(x.pts)}</span></div>`).join('')
+    : '<div class="cm-ev-empty">No Numbeo numbers yet.</div>';
+  return `<div class="cm-score">
+    <div class="cm-score-top">
+      <div><div class="cm-score-big">${ctFmt(s.total)}</div><div class="cm-score-l">total points</div></div>
+      ${rk.rank ? `<div><div class="cm-score-big sm">#${rk.rank}</div><div class="cm-score-l">of ${rk.of} ranked cities</div></div>` : ''}
+      <div><div class="cm-score-big sm">${ctFmt(s.tagsPts)}</div><div class="cm-score-l">tags + automatic</div></div>
+      <div><div class="cm-score-big sm">${s.nb.score != null ? ctFmt(s.nb.score) : '–'}</div><div class="cm-score-l">Numbeo score (max 1,000)</div></div>
+    </div>
+    <div class="cm-score-grid">
+      <div>${catRows}${autoRow}</div>
+      <div class="cm-sc-nbbox"><div class="cm-card-title" style="margin-bottom:4px">🌐 Numbeo → points</div>
+        <div class="cm-sc-nb head"><span>Index</span><span class="cm-sc-v">Value</span><span class="cm-sc-p">Points</span></div>${nbRows}
+        <div class="cm-ev-more" style="padding-top:8px">Best city in the database = 1,000 points; the others are proportional. Pollution and traffic count inversely (100 − value). Safety counts double.</div></div>
+    </div></div>`;
 }
 
 async function toggleCityTag(cityId, tagId) {
@@ -2534,15 +2661,17 @@ async function toggleCityTag(cityId, tagId) {
   const had = set.has(tagId);
   const { error } = had ? await sb.from('city_tags').delete().eq('city_id', cityId).eq('tag_id', tagId)
                         : await sb.from('city_tags').insert({ city_id: cityId, tag_id: tagId });
-  if (error) { alert('Could not save: ' + error.message + (/city_tag/.test(error.message) ? '\nRun city_tags_setup.sql in Supabase first.' : '')); return; }
+  if (error) { alert('Could not save: ' + error.message + (/city_tag/.test(error.message) ? '\nRun city_score_setup.sql in Supabase first.' : '')); return; }
   had ? set.delete(tagId) : set.add(tagId);
+  if (cpState.city && cpState.city.id === cityId && cityPopMap[cityId] == null) cityPopMap[cityId] = cpState.city.population;
   statsLoaded = false;
   cpRefreshFeatures();
 }
 function cpRefreshFeatures() {
   const c = cpState.city; if (!c) return;
-  const host = document.getElementById('cm-features'), nums = document.getElementById('cm-numbers-host');
+  const host = document.getElementById('cm-features'), nums = document.getElementById('cm-numbers-host'), sc = document.getElementById('cm-score');
   if (host) host.innerHTML = cpFeatureSection(c);
+  if (sc) sc.innerHTML = cpScoreSection(c);
   if (nums) nums.innerHTML = cpKeyNumbers(c, cpState.profile || {});
 }
 function openNewTagForm(cat) {
@@ -2550,8 +2679,9 @@ function openNewTagForm(cat) {
     <div class="modal-header"><div class="modal-title">➕ New feature tag</div><button class="modal-close" onclick="closeModal()">×</button></div>
     <div class="modal-body">
       <div id="ct-form-error"></div>
-      <div class="form-group"><label class="form-label">Name</label><input class="form-input" id="ct-label" placeholder="e.g. Cable car"></div>
+      <div class="form-group"><label class="form-label">Name <span class="optional">(keep it short)</span></label><input class="form-input" id="ct-label" placeholder="e.g. Cable car"></div>
       <div class="form-group"><label class="form-label">Emoji</label><input class="form-input" id="ct-emoji" maxlength="4" placeholder="🚡"></div>
+      <div class="form-group"><label class="form-label">Points</label><input class="form-input" id="ct-points" type="number" value="50"></div>
       <div class="form-group"><label class="form-label">Category</label><select class="form-input" id="ct-cat">${CT_CATS.map(c => `<option value="${c.id}" ${c.id === cat ? 'selected' : ''}>${c.title}</option>`).join('')}</select></div>
       <div style="font-size:12px;color:var(--muted)">The tag becomes available for every city, and is added to ${walkEsc(cpState.city.name)} now.</div>
     </div>
@@ -2559,18 +2689,96 @@ function openNewTagForm(cat) {
 }
 async function submitNewTag() {
   const label = document.getElementById('ct-label').value.trim(), emoji = document.getElementById('ct-emoji').value.trim(), category = document.getElementById('ct-cat').value;
+  const points = parseInt(document.getElementById('ct-points').value, 10) || 0;
   const err = document.getElementById('ct-form-error');
   if (!label) { err.innerHTML = '<div class="form-error">Give the tag a name.</div>'; return; }
   let def = cityTagDefs.find(d => d.label.toLowerCase() === label.toLowerCase());
   if (!def) {
-    const { data, error } = await sb.from('city_tag_defs').insert({ label, emoji: emoji || null, category, sort_order: 500 }).select().single();
-    if (error) { err.innerHTML = `<div class="form-error">${walkEsc(error.message)}${/city_tag/.test(error.message) ? ' — run city_tags_setup.sql first.' : ''}</div>`; return; }
+    const { data, error } = await sb.from('city_tag_defs').insert({ label, emoji: emoji || null, category, points, sort_order: 500 }).select().single();
+    if (error) { err.innerHTML = `<div class="form-error">${walkEsc(error.message)}${/city_tag|points/.test(error.message) ? ' — run city_score_setup.sql first.' : ''}</div>`; return; }
     def = data; cityTagDefs.push(def);
   }
   window._onModalClose = null; closeModal();
   if (!(cityTagMap[cpState.city.id] || new Set()).has(def.id)) await toggleCityTag(cpState.city.id, def.id); else cpRefreshFeatures();
   window._onModalClose = cpRefreshEvents;
 }
+
+// Admin: edit every tag (name, emoji, points) or delete it
+function openTagManager() {
+  const rows = CT_CATS.map(cat => `<div class="form-section-title">${cat.title}</div>` + cityTagDefs.filter(d => d.category === cat.id).map(d => `
+    <div class="tm-row" data-id="${d.id}">
+      <input class="form-input tm-emoji" value="${walkEsc(d.emoji || '')}" maxlength="4">
+      <input class="form-input tm-label" value="${walkEsc(d.label)}">
+      <input class="form-input tm-points" type="number" value="${d.points || 0}">
+      <button class="tm-del" title="Delete this tag" onclick="deleteTagDef(${d.id})">🗑</button>
+    </div>`).join('')).join('');
+  showModal(`
+    <div class="modal-header"><div class="modal-title">⚙️ Tags &amp; points</div><button class="modal-close" onclick="closeModal()">×</button></div>
+    <div class="modal-body" style="max-height:70vh;overflow:auto;">
+      <div id="tm-error"></div>
+      <div class="tm-row head"><span></span><span>Name</span><span>Points</span><span></span></div>${rows}
+    </div>
+    <div class="modal-footer"><button class="btn-cancel" onclick="closeModal()">Cancel</button><button class="btn-primary" id="tm-save" onclick="saveTagManager()">Save changes</button></div>`);
+}
+async function saveTagManager() {
+  const btn = document.getElementById('tm-save'); btn.disabled = true; btn.textContent = 'Saving…';
+  let failed = null;
+  for (const row of document.querySelectorAll('.tm-row[data-id]')) {
+    const id = Number(row.dataset.id), d = cityTagDefs.find(x => x.id === id); if (!d) continue;
+    const upd = { emoji: row.querySelector('.tm-emoji').value.trim() || null, label: row.querySelector('.tm-label').value.trim(), points: parseInt(row.querySelector('.tm-points').value, 10) || 0 };
+    if (!upd.label) continue;
+    if (upd.emoji === (d.emoji || null) && upd.label === d.label && upd.points === (d.points || 0)) continue;
+    const { error } = await sb.from('city_tag_defs').update(upd).eq('id', id);
+    if (error) { failed = error.message; break; }
+  }
+  if (failed) { btn.disabled = false; btn.textContent = 'Save changes'; document.getElementById('tm-error').innerHTML = `<div class="form-error">${walkEsc(failed)}</div>`; return; }
+  await loadCityTags(true);
+  window._onModalClose = null; closeModal(); window._onModalClose = cpRefreshEvents;
+  cpRefreshFeatures();
+}
+async function deleteTagDef(id) {
+  const d = cityTagDefs.find(x => x.id === id); if (!d) return;
+  const n = Object.values(cityTagMap).filter(s => s.has(id)).length;
+  if (!confirm(`Delete the tag “${d.label}”?${n ? `\nIt will be removed from ${n} cit${n === 1 ? 'y' : 'ies'}.` : ''}`)) return;
+  const { error } = await sb.from('city_tag_defs').delete().eq('id', id);
+  if (error) { alert(error.message); return; }
+  await loadCityTags(true);
+  openTagManager();
+  cpRefreshFeatures();
+}
+
+// ── Ranking tab (Cities → 🏆 Ranking) ──
+let rankSort = { key: 'total', dir: -1 };
+function setRankSort(key) {
+  rankSort = rankSort.key === key ? { key, dir: -rankSort.dir } : { key, dir: key === 'name' || key === 'country' ? 1 : -1 };
+  renderCityRanking(document.getElementById('hub-subcontent'));
+}
+async function renderCityRanking(area) {
+  if (!area) return;
+  await loadCityTags();
+  const ids = new Set(ctRankedIds());
+  const rows = hubCityRows.filter(r => ids.has(r.city.id)).map(r => ({ r, s: cityScore(r.city) }));
+  const byTotal = [...rows].sort((a, b) => b.s.total - a.s.total);
+  byTotal.forEach((x, i) => { x.rank = i + 1; });
+  const val = (x, k) => k === 'name' ? x.r.city.name.toLowerCase() : k === 'country' ? (x.r.country.name || '').toLowerCase()
+    : k === 'rank' ? x.rank : k === 'total' ? x.s.total : k === 'tags' ? x.s.tagsPts : k === 'nb' ? x.s.nbPts
+    : k === 'auto' ? x.s.autoPts : (x.s.cats.find(c => c.id === k) || { total: 0 }).total;
+  rows.sort((a, b) => { const va = val(a, rankSort.key), vb = val(b, rankSort.key); return (va < vb ? -1 : va > vb ? 1 : 0) * rankSort.dir || a.rank - b.rank; });
+  if (!rows.length) { area.innerHTML = '<div class="empty-state"><div class="es-icon">🏆</div><div class="es-text">No ranked cities yet — open a city, tag what it has and add the Numbeo indices.</div></div>'; return; }
+  const th = (k, label, cls) => `<th class="${cls || ''}" style="cursor:pointer" onclick="setRankSort('${k}')">${label}${rankSort.key === k ? (rankSort.dir < 0 ? ' ▼' : ' ▲') : ''}</th>`;
+  const catW = (100 - 4 - 13 - 11 - 8 - 8 - 8 - 7) / CT_CATS.length;
+  area.innerHTML = `<div class="hub-table-wrap"><table class="hub-table"><colgroup><col style="width:4%"><col style="width:13%"><col style="width:11%"><col style="width:8%"><col style="width:8%"><col style="width:8%"><col style="width:7%">${CT_CATS.map(() => `<col style="width:${catW}%">`).join('')}</colgroup>
+    <thead><tr>${th('rank', '#')}${th('name', 'City', 'hub-left')}${th('country', 'Country', 'hub-left')}${th('total', '⭐ Total')}${th('tags', 'Tags')}${th('nb', '🌐 Numbeo')}${th('auto', 'Auto')}${CT_CATS.map(c => th(c.id, c.short)).join('')}</tr></thead>
+    <tbody>${rows.map(x => `<tr class="${x.r.visited ? 'hub-visited' : 'hub-planned'}" onclick="navigateToCity(${x.r.city.country_id},${x.r.city.id})">
+      <td style="font-weight:800">${x.rank}</td><td class="hub-left" style="font-weight:700">${walkEsc(x.r.city.name)}</td>
+      <td class="hub-left">${smallFlagImg(x.r.country.flag_emoji, x.r.country.name)}${walkEsc(x.r.country.name || '–')}</td>
+      <td style="font-weight:800;color:#7c3aed">${ctFmt(x.s.total)}</td><td>${ctFmt(x.s.tagsPts - x.s.autoPts)}</td>
+      <td>${x.s.nb.score != null ? ctFmt(x.s.nb.score) : '<span class="hub-act-tot">–</span>'}</td><td>${ctFmt(x.s.autoPts)}</td>
+      ${x.s.cats.map(c => `<td>${c.total ? ctFmt(c.total) : '<span class="hub-act-tot">–</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+    <div style="font-size:12px;color:var(--muted);margin-top:8px">Ranked cities are the ones with at least one tag or one profile number. The Numbeo score is relative: the best city of the database gets 1,000 and it changes as cities are added.</div>`;
+}
+
+CP_SECTIONS.push({ id: 'numbeo', title: '🌐 Numbeo indices', fields: NB_FIELDS.map(f => ({ k: f.k, l: f.l, t: 'n' })).concat([{ k: 'numbeo_year', l: 'Numbeo data year', t: 'n', f: v => String(v) }]) });
 
 function cpFactValue(f, v) { return f.f ? f.f(v) : String(v); }
 function cpHasVal(v) { return v !== null && v !== undefined && v !== ''; }
@@ -2584,7 +2792,7 @@ function cpKeyNumbers(city, p) {
   if (cpHasVal(p.gdp_per_capita_usd)) items.push(['💵', 'US$ ' + Number(p.gdp_per_capita_usd).toLocaleString('en-US'), 'GDP / capita']);
   if (cpHasVal(p.airports)) items.push(['✈️', p.airports, 'Airports']);
   if (cpHasVal(p.tourists_millions)) items.push(['🧳', Number(p.tourists_millions).toLocaleString('en-US') + ' M', 'Tourists / yr']);
-  { const n = cityFeatureCount(city); if (n) items.push(['🧩', n, 'Features']); }
+  { const sc = cityScore(city).total; if (sc > 0) items.push(['⭐', ctFmt(sc), 'Score']); }
   if (cpHasVal(p.elevation_m)) items.push(['⛰️', Number(p.elevation_m).toLocaleString('en-US') + ' m', 'Elevation']);
   if (!items.length) return '<div class="cm-numbers-empty admin-only">Add city numbers (GDP, airports, tourists…) with “✏️ Edit city profile” above.</div>';
   return '<div class="cm-numbers">' + items.map(([i, v, l]) => `<div class="cm-num"><div class="cm-num-i">${i}</div><div class="cm-num-v">${walkEsc(v)}</div><div class="cm-num-l">${l}</div></div>`).join('') + '</div>';
@@ -2749,6 +2957,8 @@ async function cpRenderPage(main, cityData, country) {
     ${about}
     <div class="cm-h">🌆 What ${walkEsc(cityData.name)} has</div>
     <div id="cm-features">${cpFeatureSection(cityData)}</div>
+    <div class="cm-h">⭐ Score</div>
+    <div id="cm-score">${cpScoreSection(cityData)}</div>
     ${cpProfileCards(p) ? `<details class="cm-more"><summary>More facts &amp; figures</summary>${cpProfileCards(p)}</details>` : ''}
     ${visited ? `<div class="cm-h">📝 My visit</div>${cpVisitSection(p, cityData)}` : ''}
     ${visited && cpGallery(cityData) ? `<div class="cm-h">📷 Gallery</div>${cpGallery(cityData)}` : ''}
@@ -2927,7 +3137,7 @@ async function cpFillFromWikipedia() {
   }
 
   // fill only the empty inputs, so nothing you typed is overwritten
-  const labels = Object.fromEntries(CP_SECTIONS.flatMap(s => s.fields).map(f => [f.k, f.l]));
+  const labels = Object.fromEntries(CP_SECTIONS.flatMap(s => s.fields).filter(f => !f.k.startsWith('numbeo_')).map(f => [f.k, f.l]));
   const filled = [], kept = [];
   labels.__desc = 'Description';
   Object.keys(got).forEach(k => {
@@ -3004,6 +3214,7 @@ async function submitCityProfile() {
   }
   window._onModalClose = null;
   closeModal();
+  await loadCityTags(true);
   render();
 }
 
@@ -5200,6 +5411,7 @@ async function setHubSub(which, sub) {
     loadWorldMap('ctry-world-map-container');
   } else {
     if (sub === 'all') return renderCitiesAll(area);
+    if (sub === 'ranking') return renderCityRanking(area);
     area.innerHTML = '<div id="city-map-filter"></div>' + hubBox('city-map-container');
     setCityMapMode(window._cityMapMode || 'all');
   }
@@ -5313,7 +5525,7 @@ function applyCountryFilters() {
 
 // ───────── CITIES ─────────
 async function renderCitiesTab(content) {
-  content.innerHTML = hubSubTabs('cities', [['all', '📋 All Cities'], ['map', '🗺️ City Map']]);
+  content.innerHTML = hubSubTabs('cities', [['all', '📋 All Cities'], ['map', '🗺️ City Map'], ['ranking', '🏆 Ranking']]);
   await loadRegionsAndCountries();
   await loadAllStats();
   await loadHubCities();
@@ -5335,7 +5547,7 @@ async function loadHubCities() {
     const reg = (regionsCache || []).find(g => g.id === country.region);
     const visited = isCityVisited(city);
     // A registered city that is not visited yet is always "planned" (the wish list), even with no event in it
-    return { city, cs, country, visited, pending: visited ? hubPending(cs) : Math.max(1, hubPending(cs)), continent: reg ? reg.name : '', feat: cityFeatureCount(city) };
+    return { city, cs, country, visited, pending: visited ? hubPending(cs) : Math.max(1, hubPending(cs)), continent: reg ? reg.name : '', feat: cityScore(city).total };
   });
   window._allCitiesData = out;   // used by the Cards view
 }
@@ -5413,12 +5625,12 @@ function applyCityFilters() {
       <td style="white-space:nowrap">${walkEsc(continent || '–')}</td>
       <td>${city.population ? Number(city.population).toLocaleString('en-US') : '–'}</td>
       <td>${hubStatusTag(visited, pending)}</td>
-      <td><span class="hub-act">${feat ? `<span style="color:#7c3aed">${feat}</span>` : '<span class="hub-act-tot">–</span>'}</span></td>
+      <td><span class="hub-act">${feat ? `<span style="color:#7c3aed">${ctFmt(feat)}</span>` : '<span class="hub-act-tot">–</span>'}</span></td>
       ${HUB_ACTIVITIES.map(a => `<td>${hubActCell(cs, a)}</td>`).join('')}</tr>`).join('');
   el.innerHTML = '<div class="hub-table-wrap"><table class="hub-table">' + hubCols([11.5, 6, 10.5, 7.5, 8, 6.5, 7], 5) + '<thead><tr>'
     + hubTh('cities', 'name', 'City', 'hub-left') + hubTh('cities', 'state', 'State') + hubTh('cities', 'country', 'Country', 'hub-left') + hubTh('cities', 'continent', 'Continent')
     + hubTh('cities', 'pop', 'Population', '', 'desc') + hubTh('cities', 'status', 'Status', '', 'desc')
-    + hubTh('cities', 'feat', '<span style="display:block;font-size:14px;line-height:1.2" title="Features: airports, trains, ferries, capital status…">🧩</span>Features', '', 'desc')
+    + hubTh('cities', 'feat', '<span style="display:block;font-size:14px;line-height:1.2" title="City score: tags + automatic tiers + Numbeo">⭐</span>Score', '', 'desc')
     + HUB_ACTIVITIES.map(a => hubTh('cities', a.key, '<span style="display:block;font-size:14px;line-height:1.2" title="' + a.label + '">' + a.icon + '</span>' + (a.short || a.label), '', 'desc')).join('')
     + '</tr></thead><tbody>' + body + '</tbody></table></div>'
     + (sorted.length > shown.length ? `<div style="text-align:center;font-size:12px;color:var(--muted);margin-top:8px;">Showing the first ${shown.length} of ${sorted.length} cities — use the filters to narrow it down.</div>` : '');
