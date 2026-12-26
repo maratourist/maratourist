@@ -970,7 +970,9 @@
   /* ── HALF MARATHON TABLE ── */
   /* Countries / Cities tables on the home page: compact, centered, fit the page width */
   .hub-table-wrap { background: var(--card); border: 1px solid var(--border); border-radius: 12px; overflow-x: auto; box-shadow: var(--shadow); }
-  .hub-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .hub-table { width: 100%; border-collapse: collapse; font-size: 12.5px; table-layout: fixed; }
+  .hub-table th.hub-left, .hub-table td.hub-left { text-align: left; padding-left: 12px; }
+  .hub-table td { overflow-wrap: anywhere; }
   .hub-table th { background: var(--bg); color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px;
     padding: 10px 4px; text-align: center; vertical-align: middle; line-height: 1.25; border-bottom: 2px solid var(--border); }
   .hub-table td { padding: 9px 4px; text-align: center; vertical-align: middle; border-bottom: 1px solid var(--border); }
@@ -4368,9 +4370,14 @@ function hubSubTabs(which, subs) {
     '<div id="hub-subcontent" style="display:flex;flex-direction:column;gap:10px;"></div>';
 }
 // Generic sortable header: first click = natural direction, second = reverse, third = default order
+// Fixed column widths (%): the first columns as given, the activity columns share the rest equally
+function hubCols(firstWidths, activityCount) {
+  const rest = (100 - firstWidths.reduce((a, b) => a + b, 0)) / activityCount;
+  return '<colgroup>' + firstWidths.map(w => `<col style="width:${w}%">`).join('') + Array(activityCount).fill(`<col style="width:${rest}%">`).join('') + '</colgroup>';
+}
 function hubTh(which, key, label, cls, firstDir) {
   const s = hubState[which].sort, on = s.key === key;
-  return `<th title="Click to sort" onclick="toggleHubSort('${which}','${key}','${firstDir || 'asc'}')" style="cursor:pointer;user-select:none;${on ? 'color:var(--blue)' : ''}">${label}${on ? (s.dir === 'asc' ? ' ▲' : ' ▼') : ''}</th>`;
+  return `<th${cls ? ' class="' + cls + '"' : ''} title="Click to sort" onclick="toggleHubSort('${which}','${key}','${firstDir || 'asc'}')" style="cursor:pointer;user-select:none;${on ? 'color:var(--blue)' : ''}">${label}${on ? (s.dir === 'asc' ? ' ▲' : ' ▼') : ''}</th>`;
 }
 function toggleHubSort(which, key, firstDir) {
   const s = hubState[which].sort;
@@ -4540,16 +4547,16 @@ function applyCountryFilters() {
   };
   const sorted = hubSortRows(rows, 'countries', val, ctryDefaultCmp);
   const body = sorted.map(({ c, cs, visited, pending, continent }) => `<tr class="${visited ? 'hub-visited' : pending > 0 ? 'hub-planned' : 'hub-none'}" onclick="showCitiesOfCountry(${c.id})">
-      <td style="white-space:nowrap;font-weight:700">${smallFlagImg(c.flag_emoji, c.name)}${walkEsc(c.name)}</td>
+      <td class="hub-left" style="font-weight:700">${smallFlagImg(c.flag_emoji, c.name)}${walkEsc(c.name)}</td>
       <td style="white-space:nowrap">${walkEsc(continent || '–')}</td>
       <td style="white-space:nowrap">${walkEsc(c.capital || '–')}</td>
       <td>${hubPopM(c.population_millions)}</td>
       <td>${hubStatusTag(visited, pending)}</td>
       <td>${cs.cities > 0 ? `<b>${cs.citiesVisited || 0}</b><span style="color:var(--muted)">/${cs.cities}</span>` : '<span style="color:var(--muted)">–</span>'}</td>
       ${HUB_ACTIVITIES.map(a => `<td>${hubActCell(cs, a)}</td>`).join('')}</tr>`).join('');
-  el.innerHTML = '<div class="hub-table-wrap"><table class="hub-table"><thead><tr>'
-    + hubTh('countries', 'name', 'Country', 'hm-th-left') + hubTh('countries', 'continent', 'Continent', 'hm-th-left')
-    + hubTh('countries', 'capital', 'Capital', 'hm-th-left') + hubTh('countries', 'pop', 'Population', '', 'desc')
+  el.innerHTML = '<div class="hub-table-wrap"><table class="hub-table">' + hubCols([15, 11, 12, 11, 8], 5) + '<thead><tr>'
+    + hubTh('countries', 'name', 'Country', 'hub-left') + hubTh('countries', 'continent', 'Continent')
+    + hubTh('countries', 'capital', 'Capital') + hubTh('countries', 'pop', 'Population', '', 'desc')
     + hubTh('countries', 'status', 'Status', '', 'desc') + hubTh('countries', 'cities', '🏙️ Cities', '', 'desc')
     + HUB_ACTIVITIES.map(a => hubTh('countries', a.key, a.icon + ' ' + a.label, '', 'desc')).join('')
     + '</tr></thead><tbody>' + body + '</tbody></table></div>';
@@ -4646,15 +4653,15 @@ function applyCityFilters() {
   const sorted = hubSortRows(rows, 'cities', val, cityDefaultCmp);
   const shown = sorted.slice(0, 600);   // keep the page light; filters narrow it down
   const body = shown.map(({ city, cs, country, visited, pending, continent }) => `<tr class="${visited ? 'hub-visited' : pending > 0 ? 'hub-planned' : 'hub-none'}" onclick="navigateToCity(${city.country_id},${city.id})">
-      <td style="font-weight:700">${walkEsc(city.name)}</td>
+      <td class="hub-left" style="font-weight:700">${walkEsc(city.name)}</td>
       <td>${walkEsc(city.state || '–')}</td>
-      <td style="white-space:nowrap">${smallFlagImg(country.flag_emoji, country.name)}${walkEsc(country.name || '–')}</td>
+      <td class="hub-left">${smallFlagImg(country.flag_emoji, country.name)}${walkEsc(country.name || '–')}</td>
       <td style="white-space:nowrap">${walkEsc(continent || '–')}</td>
       <td>${city.population ? Number(city.population).toLocaleString('en-US') : '–'}</td>
       <td>${hubStatusTag(visited, pending)}</td>
       ${HUB_ACTIVITIES.map(a => `<td>${hubActCell(cs, a)}</td>`).join('')}</tr>`).join('');
-  el.innerHTML = '<div class="hub-table-wrap"><table class="hub-table"><thead><tr>'
-    + hubTh('cities', 'name', 'City', 'hm-th-left') + hubTh('cities', 'state', 'State', 'hm-th-left') + hubTh('cities', 'country', 'Country', 'hm-th-left') + hubTh('cities', 'continent', 'Continent', 'hm-th-left')
+  el.innerHTML = '<div class="hub-table-wrap"><table class="hub-table">' + hubCols([16, 9, 15, 10, 10, 8], 4) + '<thead><tr>'
+    + hubTh('cities', 'name', 'City', 'hub-left') + hubTh('cities', 'state', 'State') + hubTh('cities', 'country', 'Country', 'hub-left') + hubTh('cities', 'continent', 'Continent')
     + hubTh('cities', 'pop', 'Population', '', 'desc') + hubTh('cities', 'status', 'Status', '', 'desc')
     + HUB_ACTIVITIES.map(a => hubTh('cities', a.key, a.icon + ' ' + a.label, '', 'desc')).join('')
     + '</tr></thead><tbody>' + body + '</tbody></table></div>'
