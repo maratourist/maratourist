@@ -1440,6 +1440,18 @@
       <div class="hstat-pend" id="stat-pk-pend">–</div>
     </div>
     <div class="hstat">
+      <div class="hstat-label">Walking</div>
+      <div class="hstat-sublabel">Walked</div>
+      <div class="hstat-row">
+        <span class="hstat-done" id="stat-walking-done">–</span>
+        <span class="hstat-sep">/</span>
+        <span class="hstat-val" id="stat-walking-total">–</span>
+      </div>
+      <div class="hstat-bar-wrap"><div class="hstat-bar-fill" id="stat-walking-bar" style="width:0%;background:var(--green);"></div></div>
+      <div class="hstat-pct" id="stat-walking-pct">–%</div>
+      <div class="hstat-pend" id="stat-walking-pend">–</div>
+    </div>
+    <div class="hstat">
       <div class="hstat-label">UTMBs</div>
       <div class="hstat-sublabel">Completed</div>
       <div class="hstat-row">
@@ -1474,18 +1486,6 @@
       <div class="hstat-bar-wrap"><div class="hstat-bar-fill" id="stat-countries-bar" style="width:0%;background:var(--blue);"></div></div>
       <div class="hstat-pct" id="stat-countries-pct">–%</div>
       <div class="hstat-pend" id="stat-countries-pend">–</div>
-    </div>
-    <div class="hstat">
-      <div class="hstat-label">States</div>
-      <div class="hstat-sublabel">Visited</div>
-      <div class="hstat-row">
-        <span class="hstat-done" id="stat-states-done">–</span>
-        <span class="hstat-sep">/</span>
-        <span class="hstat-val" id="stat-states-total">–</span>
-      </div>
-      <div class="hstat-bar-wrap"><div class="hstat-bar-fill" id="stat-states-bar" style="width:0%;background:var(--blue);"></div></div>
-      <div class="hstat-pct" id="stat-states-pct">–%</div>
-      <div class="hstat-pend" id="stat-states-pend">–</div>
     </div>
     <div class="hstat">
       <div class="hstat-label">Cities</div>
@@ -1793,14 +1793,14 @@ let cityStats = {};
 // A city counts as visited if the manual `visited` flag is set OR it has a completed half marathon, parkrun or visited tourism entry
 function isCityVisited(city) {
   const cs = cityStats[city.id];
-  return !!(city.visited || (cs && (cs.visited || cs.hm > 0 || cs.pk > 0 || cs.tourism > 0)));
+  return !!(city.visited || (cs && (cs.visited || cs.hm > 0 || cs.pk > 0 || cs.tourism > 0 || cs.mar > 0 || cs.walk > 0)));
 }
 let countryStats = {};
 let regionStats = {};
 // A country counts as visited if flagged, or any of its cities is visited (flag, half marathon, parkrun or tourism)
 function isCountryVisited(c) {
   const cs = countryStats[c.id];
-  return !!(c.visited || (cs && (cs.citiesVisited > 0 || cs.hm > 0 || cs.pk > 0 || cs.tourism > 0)));
+  return !!(c.visited || (cs && (cs.citiesVisited > 0 || cs.hm > 0 || cs.pk > 0 || cs.tourism > 0 || cs.mar > 0 || cs.walk > 0)));
 }
 
 async function loadRegionsAndCountries() {
@@ -1877,6 +1877,23 @@ async function loadAllStats() {
     const { data: allHMResults } = await sb.from('half_marathon_results').select('race_id');
     const hmDoneRaceIds = new Set((allHMResults || []).map(r => r.race_id));
 
+    // Marathons run and marathons walked also count as "visited" (missing tables = nothing)
+    const [{ data: allMarRaces }, { data: allMarResults }, { data: allWalks }] = await Promise.all([
+      sb.from('marathon_races').select('id, city_id'),
+      sb.from('marathon_results').select('race_id'),
+      sb.from('walking_marathons').select('city_id, walk_date')
+    ]);
+    const marDoneRaceIds = new Set((allMarResults || []).map(r => r.race_id));
+    const marDonePerCity = {}, marPerCity = {}, walkDonePerCity = {}, walkPerCity = {};
+    (allMarRaces || []).forEach(r => {
+      marPerCity[r.city_id] = (marPerCity[r.city_id] || 0) + 1;
+      if (marDoneRaceIds.has(r.id)) marDonePerCity[r.city_id] = (marDonePerCity[r.city_id] || 0) + 1;
+    });
+    (allWalks || []).forEach(w => {
+      walkPerCity[w.city_id] = (walkPerCity[w.city_id] || 0) + 1;
+      if (w.walk_date) walkDonePerCity[w.city_id] = (walkDonePerCity[w.city_id] || 0) + 1;
+    });
+
     const pkLocPerCity = {};
     locations.forEach(l => { pkLocPerCity[l.city_id] = (pkLocPerCity[l.city_id] || 0) + 1; });
 
@@ -1908,15 +1925,17 @@ async function loadAllStats() {
         pkTotal: pkLocPerCity[c.id] || 0,
         tourism: tDone,
         tourismTotal: tourismPerCity[c.id] || 0,
+        mar: marDonePerCity[c.id] || 0, marTotal: marPerCity[c.id] || 0,
+        walk: walkDonePerCity[c.id] || 0, walkTotal: walkPerCity[c.id] || 0,
         visited: !!c.visited
       };
     });
 
     cities.forEach(c => {
       const cid = c.country_id;
-      if (!countryStats[cid]) countryStats[cid] = { hm:0, hmTotal:0, pk:0, pkTotal:0, cities:0, citiesVisited:0, tourism:0, tourismTotal:0 };
+      if (!countryStats[cid]) countryStats[cid] = { hm:0, hmTotal:0, pk:0, pkTotal:0, cities:0, citiesVisited:0, tourism:0, tourismTotal:0, mar:0, walk:0 };
       const cs = cityStats[c.id];
-      const cityVisited = cs.visited || cs.hm > 0 || cs.pk > 0 || cs.tourism > 0;
+      const cityVisited = cs.visited || cs.hm > 0 || cs.pk > 0 || cs.tourism > 0 || cs.mar > 0 || cs.walk > 0;
       if (cityVisited) countryStats[cid].citiesVisited += 1;
       countryStats[cid].cities   += 1;
       countryStats[cid].hm       += cs.hm;
@@ -1924,6 +1943,8 @@ async function loadAllStats() {
       countryStats[cid].pk       += cs.pk;
       countryStats[cid].pkTotal  += cs.pkTotal;
       countryStats[cid].tourism      += cs.tourism;
+      countryStats[cid].mar          += cs.mar;
+      countryStats[cid].walk         += cs.walk;
       countryStats[cid].tourismTotal += (cs.tourismTotal || 0);
     });
 
@@ -3647,6 +3668,7 @@ async function renderMarathonsTab(content) {
 
 // Reload data after saving a race/result and redraw whatever is on screen
 async function refreshMarathons() {
+  statsLoaded = false;   // cities/countries 'visited' depend on marathons too
   await loadMarathons();
   updateMarathonBanner();
   const active = document.querySelector('.mar-sub-tab.active');
@@ -4177,6 +4199,440 @@ async function submitMarathonResultForm(raceId) {
   refreshMarathons();
 }
 
+// ═══════════════════════════════════════════════════════════
+// WALKING THE WORLD — one marathon on foot in the world's most fascinating cities
+// Table: walking_marathons (run walking_setup.sql once). done = walk_date filled in.
+// ═══════════════════════════════════════════════════════════
+let walkRows = [];
+let walkSetupMissing = false;
+let walkFilters = { continent: '', country: '', city: '', status: '' };
+const WALK_DEFAULT_SORT = { key: 'date', dir: 'desc' };
+let walkSort = { ...WALK_DEFAULT_SORT };
+let walkCitiesCache = null;
+const WALK_KM = 42.195;
+
+function walkEsc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+// Only http(s) links are accepted (adds https:// when missing)
+function walkSafeUrl(u) {
+  u = (u || '').trim();
+  if (!u) return '';
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(u)) u = 'https://' + u;
+  try { const x = new URL(u); return (x.protocol === 'http:' || x.protocol === 'https:') ? x.href : ''; } catch (e) { return ''; }
+}
+function walkSecs(t) {
+  if (!t) return null;
+  const p = String(t).split(':').map(Number);
+  if (p.some(isNaN)) return null;
+  return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p.length === 2 ? p[0] * 60 + p[1] : null;
+}
+
+async function loadWalks() {
+  await loadRegionsAndCountries();
+  const { data, error } = await sb.from('walking_marathons')
+    .select('*, cities(id, name, state, latitude, longitude, country_id, countries(id, name, flag_emoji))')
+    .order('created_at');
+  if (error) {
+    console.warn('[Walking] walking_marathons not available:', error.message);
+    walkSetupMissing = true; walkRows = []; return walkRows;
+  }
+  walkSetupMissing = false;
+  walkRows = (data || []).map(w => {
+    const city = w.cities || {}, country = city.countries || {};
+    const full = (countriesCache || []).find(c => c.id === country.id);
+    const reg = full ? (regionsCache || []).find(g => g.id === full.region) : null;
+    return {
+      walk: w, done: !!w.walk_date,
+      cityId: city.id, cityName: city.name || '', stateName: city.state || '',
+      lat: city.latitude, lng: city.longitude,
+      countryId: country.id, countryName: country.name || '', countryFlag: country.flag_emoji || '',
+      continentName: reg ? reg.name : ''
+    };
+  });
+  return walkRows;
+}
+
+function walkSummary() {
+  const done = walkRows.filter(r => r.done);
+  return {
+    total: walkRows.length, done: done.length, planned: walkRows.length - done.length,
+    km: done.reduce((s, r) => s + (parseFloat(r.walk.distance_km) || 0), 0),
+    cityIds: new Set(done.map(r => r.cityId).filter(Boolean)),
+    countryIds: new Set(done.map(r => r.countryId).filter(Boolean))
+  };
+}
+function updateWalkBanner() {
+  const el = document.getElementById('walk-goal-done');
+  if (el) el.textContent = walkSummary().cityIds.size;
+}
+
+async function renderWalkingTab(content) {
+  content.innerHTML = `
+    <div class="mar-goal">
+      <div class="mar-goal-eyebrow">🚶 The Journey</div>
+      <div class="mar-goal-title">One marathon on foot in the world's <span>most fascinating cities</span>.</div>
+      <div class="mar-goal-text">42.195 kilometres at walking pace. No shortcuts and no rush — just a whole city, street by street, from the first light to the last. Every walk is a story worth filming.</div>
+      <div class="mar-goal-pill"><b id="walk-goal-done">0</b> cities walked</div>
+    </div>
+    <div class="mar-subtabs">
+      <button class="mar-sub-tab walk-sub-tab active" data-sub="all" onclick="setWalkSub('all')">📋 All Walks</button>
+      <button class="mar-sub-tab walk-sub-tab" data-sub="countries" onclick="setWalkSub('countries')">🌍 Visited Map</button>
+      <button class="mar-sub-tab walk-sub-tab" data-sub="map" onclick="setWalkSub('map')">📍 Walk Map</button>
+    </div>
+    <div id="walk-subcontent" style="display:flex;flex-direction:column;gap:10px;"></div>`;
+  await loadWalks();
+  updateWalkBanner();
+  setWalkSub('all');
+}
+
+async function refreshWalks() {
+  statsLoaded = false;   // cities/countries 'visited' depend on walks too
+  await loadWalks();
+  updateWalkBanner();
+  const active = document.querySelector('.walk-sub-tab.active');
+  if (active) setWalkSub(active.dataset.sub);
+  loadHeaderStats();
+}
+
+function setWalkSub(sub) {
+  document.querySelectorAll('.walk-sub-tab').forEach(b => b.classList.toggle('active', b.dataset.sub === sub));
+  const area = document.getElementById('walk-subcontent');
+  if (!area) return;
+  const box = id => `<div id="${id}" style="border-radius:12px;overflow:hidden;border:1px solid var(--border);background:var(--card);height:calc(100vh - 400px);min-height:520px;">
+      <div style="padding:20px;text-align:center;color:var(--muted);font-size:13px;">Loading map...</div></div>`;
+  const dot = (color, label) => `<span style="display:flex;align-items:center;gap:6px;"><span style="width:12px;height:12px;border-radius:50%;background:${color};display:inline-block;"></span>${label}</span>`;
+  const sq  = (color, label, border) => `<span style="display:flex;align-items:center;gap:6px;"><span style="width:12px;height:12px;border-radius:2px;background:${color};${border ? 'border:0.5px solid #c3c2b7;' : ''}display:inline-block;"></span>${label}</span>`;
+
+  if (sub === 'countries') {
+    area.innerHTML = box('walk-world-map-container') + `
+      <div style="display:flex;align-items:center;gap:16px;font-size:12px;color:var(--muted);">${sq('#16a34a', 'Walked')}${sq('#e1e0d9', 'Not yet', true)}</div>`;
+    loadWorldMap('walk-world-map-container', { countryIds: walkSummary().countryIds });
+  } else if (sub === 'map') {
+    area.innerHTML = box('walk-map-container') + `
+      <div style="display:flex;align-items:center;gap:16px;font-size:12px;color:var(--muted);">${dot('#22c55e', 'Marathon walked')}${dot('#8b5cf6', 'Planned')}</div>`;
+    loadWalkMap();
+  } else {
+    renderWalkAll(area);
+  }
+}
+
+// ── Map with pins (green = walked, purple = planned) ──
+async function loadWalkMap() {
+  const container = document.getElementById('walk-map-container');
+  if (!container) return;
+  if (container._leaflet_map) { container._leaflet_map.remove(); delete container._leaflet_id; }
+  if (!document.getElementById('leaflet-css')) {
+    const link = document.createElement('link');
+    link.id = 'leaflet-css'; link.rel = 'stylesheet';
+    link.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';
+    document.head.appendChild(link);
+  }
+  if (!window.L) {
+    await new Promise(resolve => {
+      const s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
+      s.onload = resolve; document.head.appendChild(s);
+    });
+  }
+  // Fill in missing coordinates (same Wikipedia lookup used for cities)
+  const missing = [...new Map(walkRows.filter(r => r.lat == null && r.cityId).map(r => [r.cityId, r])).values()];
+  for (const r of missing) {
+    try {
+      const w = await fetchWikiCityData(r.cityName, r.countryName, r.stateName);
+      if (w && w.latitude != null) {
+        await sb.from('cities').update({ latitude: w.latitude, longitude: w.longitude }).eq('id', r.cityId);
+        walkRows.filter(x => x.cityId === r.cityId).forEach(x => { x.lat = w.latitude; x.lng = w.longitude; });
+      }
+    } catch (e) {}
+  }
+  if (!document.getElementById('walk-map-container')) return;
+  container.innerHTML = '';
+  const map = L.map(container, { center: [20, 10], zoom: 2, minZoom: 2, maxZoom: 14 });
+  container._leaflet_map = map;
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap contributors', maxZoom: 19 }).addTo(map);
+  const pin = fill => L.divIcon({
+    className: '',
+    html: `<svg width="28" height="40" viewBox="0 0 28 40" xmlns="http://www.w3.org/2000/svg">
+      <path d="M14 0C6.27 0 0 6.27 0 14c0 9.33 14 26 14 26S28 23.33 28 14C28 6.27 21.73 0 14 0z" fill="${fill}" stroke="#fff" stroke-width="2"/>
+      <circle cx="14" cy="14" r="6" fill="#fff"/></svg>`,
+    iconSize: [28, 40], iconAnchor: [14, 40], popupAnchor: [0, -42],
+  });
+  const icons = { done: pin('#22c55e'), planned: pin('#8b5cf6') };
+  walkRows.filter(r => r.lat != null && r.lng != null).forEach(r => {
+    const w = r.walk, where = [r.cityName, r.countryName].filter(Boolean).join(', ');
+    const video = walkSafeUrl(w.video_url);
+    const body = r.done
+      ? `<div style="font-size:12px;color:#888;margin-top:4px;">📅 ${formatDate(w.walk_date)}</div>
+         <div style="font-family:monospace;font-size:13px;color:#22c55e;font-weight:700;margin-top:4px;">${walkEsc(w.finish_time || '')}${w.pace ? ' · ' + walkEsc(w.pace) + '/km' : ''}${w.distance_km ? ' · ' + walkEsc(w.distance_km) + ' km' : ''}</div>
+         ${video ? `<a href="${walkEsc(video)}" target="_blank" rel="noopener" style="font-size:12px;display:inline-block;margin-top:6px;">▶ Watch the video</a>` : ''}`
+      : `<div style="font-size:12px;color:#8b5cf6;margin-top:4px;">${w.planned_date ? '📅 ' + formatDate(w.planned_date) : 'Planned'}</div>`;
+    L.marker([r.lat, r.lng], { icon: r.done ? icons.done : icons.planned }).addTo(map).bindPopup(
+      `<div style="min-width:180px;font-family:-apple-system,sans-serif;">
+        <div style="font-size:14px;font-weight:800;color:#1a1a1a;">🚶 ${walkEsc(toTitleCase(r.cityName))}</div>
+        <div style="font-size:12px;color:#888;margin-top:2px;">${walkEsc(where)}</div>${body}</div>`, { maxWidth: 260 });
+  });
+}
+
+// ── All Walks ──
+function renderWalkAll(area) {
+  if (walkSetupMissing) {
+    area.innerHTML = `<div class="empty-state"><div class="es-icon">🛠️</div>
+      <div class="es-text">The walking table doesn't exist yet.<br>Run <b>walking_setup.sql</b> in the Supabase SQL Editor, then reload.</div></div>`;
+    return;
+  }
+  area.innerHTML = `
+    <div class="admin-only" style="display:flex;justify-content:flex-end;">
+      <button class="action-btn" style="background:var(--run);" onclick="openWalkForm()">+ New Walk</button>
+    </div>
+    <div id="walk-stats-panel"></div>
+    <div class="pk-filters" id="walk-filters-bar"></div>
+    <div id="walk-table-container"></div>`;
+  renderWalkStats();
+  renderWalkFilters();
+  applyWalkFilters();
+}
+
+function renderWalkStats() {
+  const panel = document.getElementById('walk-stats-panel');
+  if (!panel) return;
+  const sm = walkSummary();
+  panel.innerHTML = `
+    <div class="hm-stats-grid">
+      <div class="hm-stat-box"><div class="hm-stat-value">${sm.total}</div><div class="hm-stat-label">Total Walks</div></div>
+      <div class="hm-stat-box"><div class="hm-stat-value" style="color:var(--green)">${sm.done}</div><div class="hm-stat-label">Walked</div></div>
+      <div class="hm-stat-box"><div class="hm-stat-value" style="color:#8b5cf6">${sm.planned}</div><div class="hm-stat-label">Planned</div></div>
+      <div class="hm-stat-box"><div class="hm-stat-value">${Math.round(sm.km).toLocaleString('en-US')}</div><div class="hm-stat-label">Km Walked</div></div>
+      <div class="hm-stat-box"><div class="hm-stat-value hm-stat-green">${sm.countryIds.size}</div><div class="hm-stat-label">Countries</div></div>
+    </div>`;
+}
+
+function renderWalkFilters() {
+  const el = document.getElementById('walk-filters-bar');
+  if (!el) return;
+  const f = walkFilters;
+  const continents = [...new Set(walkRows.map(r => r.continentName).filter(Boolean))].sort();
+  const inCont = walkRows.filter(r => !f.continent || r.continentName === f.continent);
+  const countries = [...new Set(inCont.map(r => r.countryName).filter(Boolean))].sort();
+  const cities = [...new Set(inCont.filter(r => !f.country || r.countryName === f.country).map(r => r.cityName).filter(Boolean))].sort();
+  const opts = (list, cur) => list.map(c => `<option value="${walkEsc(c)}" ${cur === c ? 'selected' : ''}>${walkEsc(c)}</option>`).join('');
+  el.innerHTML = `
+    <select class="pk-filter-select" onchange="updateWalkFilter('continent', this.value)"><option value="">All Continents</option>${opts(continents, f.continent)}</select>
+    <select class="pk-filter-select" onchange="updateWalkFilter('country', this.value)"><option value="">All Countries</option>${opts(countries, f.country)}</select>
+    <select class="pk-filter-select" onchange="updateWalkFilter('city', this.value)"><option value="">All Cities</option>${opts(cities, f.city)}</select>
+    <select class="pk-filter-select" onchange="updateWalkFilter('status', this.value)">
+      <option value="">All Statuses</option>
+      <option value="done" ${f.status === 'done' ? 'selected' : ''}>✓ Walked only</option>
+      <option value="planned" ${f.status === 'planned' ? 'selected' : ''}>○ Planned only</option>
+    </select>
+    ${(f.continent || f.country || f.city || f.status) ? `<button class="btn-cancel" style="padding:8px 14px" onclick="clearWalkFilters()">Clear filters</button>` : ''}`;
+}
+function updateWalkFilter(key, value) {
+  walkFilters[key] = value;
+  if (key === 'continent') { walkFilters.country = ''; walkFilters.city = ''; }
+  if (key === 'country') walkFilters.city = '';
+  renderWalkFilters(); applyWalkFilters();
+}
+function clearWalkFilters() { walkFilters = { continent: '', country: '', city: '', status: '' }; renderWalkFilters(); applyWalkFilters(); }
+function applyWalkFilters() {
+  const f = walkFilters;
+  let rows = walkRows;
+  if (f.continent) rows = rows.filter(r => r.continentName === f.continent);
+  if (f.country) rows = rows.filter(r => r.countryName === f.country);
+  if (f.city) rows = rows.filter(r => r.cityName === f.city);
+  if (f.status === 'done') rows = rows.filter(r => r.done);
+  if (f.status === 'planned') rows = rows.filter(r => !r.done);
+  renderWalkTableHTML(rows);
+}
+
+// Click a column title to sort: first click = natural direction, second = reverse, third = default order
+function walkSortValue(r, key) {
+  const w = r.walk;
+  switch (key) {
+    case 'city': return (r.cityName || '').toLowerCase() || null;
+    case 'country': return (r.countryName || '').toLowerCase() || null;
+    case 'planned': return w.planned_date || null;
+    case 'date': return w.walk_date || null;
+    case 'dist': return w.distance_km != null ? parseFloat(w.distance_km) : null;
+    case 'time': return r.done ? walkSecs(w.finish_time) : null;
+    case 'pace': return r.done ? walkSecs(w.pace) : null;
+    case 'elev': return w.elevation_m != null ? parseFloat(w.elevation_m) : null;
+  }
+  return null;
+}
+function walkFirstDir(key) { return ['date', 'dist', 'elev'].includes(key) ? 'desc' : 'asc'; }
+function toggleWalkSort(key) {
+  if (walkSort.key !== key) walkSort = { key, dir: walkFirstDir(key) };
+  else if (walkSort.dir === walkFirstDir(key)) walkSort = { key, dir: walkSort.dir === 'asc' ? 'desc' : 'asc' };
+  else walkSort = { ...WALK_DEFAULT_SORT };
+  applyWalkFilters();
+}
+
+function renderWalkTableHTML(rows) {
+  const container = document.getElementById('walk-table-container');
+  if (!container) return;
+  if (!walkRows.length) {
+    container.innerHTML = '<div class="empty-state"><div class="es-icon">🚶</div><div class="es-text">No walks registered yet.</div></div>';
+    return;
+  }
+  if (!rows.length) {
+    container.innerHTML = '<div class="empty-state"><div class="es-icon">🔍</div><div class="es-text">No walks match the selected filters.</div></div>';
+    return;
+  }
+  const { key, dir } = walkSort, k = dir === 'asc' ? 1 : -1;
+  const sorted = [...rows].sort((a, b) => {   // empty values always go last
+    const x = walkSortValue(a, key), y = walkSortValue(b, key);
+    if (x == null && y == null) return (a.cityName || '').localeCompare(b.cityName || '');
+    if (x == null) return 1;
+    if (y == null) return -1;
+    if (x === y) return (a.cityName || '').localeCompare(b.cityName || '');
+    return (x < y ? -1 : 1) * k;
+  });
+  const link = (url, icon, title) => { const u = walkSafeUrl(url); return u ? `<a href="${walkEsc(u)}" target="_blank" rel="noopener" title="${title}" style="text-decoration:none;font-size:16px;margin:0 3px;">${icon}</a>` : ''; };
+  const body = sorted.map(row => {
+    const w = row.walk, d = row.done;
+    const dot = d ? '<span class="hm-status-dot hm-status-done"></span>' : '<span class="hm-status-dot" style="background:#8b5cf6"></span>';
+    const links = link(w.video_url, '▶️', 'Watch the video') + link(w.activity_url, '🔗', 'Strava / Garmin activity') + link(w.photos_url, '📷', 'Photos');
+    const scene = w.city_scene ? `<span title="${walkEsc(w.city_scene)}">${walkEsc(w.city_scene.length > 70 ? w.city_scene.slice(0, 70) + '…' : w.city_scene)}</span>` : '–';
+    return '<tr class="' + (d ? 'hm-done' : 'hm-pending') + '">'
+      + '<td>' + dot + '</td>'
+      + '<td class="hm-cityname" style="font-weight:700">' + walkEsc(toTitleCase(row.cityName || '–')) + '</td>'
+      + '<td style="text-align:left;white-space:nowrap">' + smallFlagImg(row.countryFlag, row.countryName) + walkEsc(row.countryName || '–') + '</td>'
+      + '<td>' + (w.planned_date ? '<span style="color:#8b5cf6">' + formatDate(w.planned_date) + '</span>' : '–') + '</td>'
+      + '<td>' + (d ? formatDate(w.walk_date) : '–') + '</td>'
+      + '<td>' + (w.distance_km != null ? parseFloat(w.distance_km).toFixed(1) + ' km' : '–') + '</td>'
+      + '<td class="hm-time">' + (d && w.finish_time ? walkEsc(w.finish_time) : '–') + '</td>'
+      + '<td>' + (d && w.pace ? walkEsc(w.pace) : '–') + '</td>'
+      + '<td>' + (w.elevation_m != null ? walkEsc(w.elevation_m) + 'm' : '–') + '</td>'
+      + '<td style="white-space:nowrap">' + (links || '–') + '</td>'
+      + '<td style="text-align:left;min-width:200px;max-width:360px;font-size:12px;color:var(--muted)">' + scene + '</td>'
+      + '<td style="white-space:nowrap"><button class="hm-add-inline admin-only" title="Edit walk" style="background:var(--muted)" onclick="openWalkForm(' + w.id + ')">✏️</button></td>'
+      + '</tr>';
+  }).join('');
+  const sth = (kk, label, cls) => {
+    const on = walkSort.key === kk;
+    return '<th' + (cls ? ' class="' + cls + '"' : '') + ' title="Click to sort" onclick="toggleWalkSort(\'' + kk + '\')" style="cursor:pointer;user-select:none;white-space:nowrap;' + (on ? 'color:var(--blue)' : '') + '">'
+      + label + (on ? ' ' + (walkSort.dir === 'asc' ? '▲' : '▼') : '') + '</th>';
+  };
+  container.innerHTML = '<div class="hm-table-wrap"><table class="hm-table"><thead><tr>'
+    + '<th></th>' + sth('city', 'City', 'hm-th-left') + sth('country', 'Country', 'hm-th-left') + sth('planned', 'Planned') + sth('date', 'Walked')
+    + sth('dist', 'Distance') + sth('time', 'Time') + sth('pace', 'Pace') + sth('elev', 'Elev.')
+    + '<th>Links</th><th class="hm-th-left">Running scene</th><th></th>'
+    + '</tr></thead><tbody>' + body + '</tbody></table></div>';
+}
+
+// ── Form: new / edit walk ──
+function calcWalkPace() {
+  const t = walkSecs(document.getElementById('walk-time').value.trim());
+  const dist = parseFloat(document.getElementById('walk-dist').value) || WALK_KM;
+  const el = document.getElementById('walk-pace');
+  if (!t || !dist) { el.value = ''; return; }
+  const p = t / dist;
+  let min = Math.floor(p / 60), sec = Math.round(p % 60);
+  if (sec === 60) { min += 1; sec = 0; }
+  el.value = min + ':' + (sec < 10 ? '0' : '') + sec;
+}
+
+async function openWalkForm(walkId) {
+  await loadRegionsAndCountries();
+  const { data: cityList } = await sb.from('cities').select('id, name, state, country_id').order('name');
+  walkCitiesCache = cityList || [];
+  const row = walkId ? walkRows.find(r => r.walk.id === walkId) : null;
+  const w = row ? row.walk : {};
+  const used = new Set(walkCitiesCache.map(c => c.country_id));
+  const countryOpts = (countriesCache || []).filter(c => used.has(c.id))
+    .map(c => `<option value="${c.id}" ${row && row.countryId === c.id ? 'selected' : ''}>${walkEsc(c.name)}</option>`).join('');
+  const v = x => walkEsc(x == null ? '' : x);
+  showModal(`
+    <div class="modal-header">
+      <div class="modal-title">🚶 ${row ? 'Edit Walk' : 'New Walk'}</div>
+      <button class="modal-close" onclick="closeModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <div id="walk-form-error"></div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Country</label>
+          <select class="form-input" id="walk-country" onchange="fillWalkCities()"><option value="">Select a country…</option>${countryOpts}</select></div>
+        <div class="form-group"><label class="form-label">City</label>
+          <select class="form-input" id="walk-city"><option value="">Select a country first</option></select></div>
+      </div>
+      <div style="font-size:12px;color:var(--muted);margin:-4px 0 12px;">City not listed? Add it first from the country page (+ Add City), then come back.</div>
+      <div class="form-group"><label class="form-label">Planned Date <span class="optional">(optional — for walks still to do)</span></label>
+        <input class="form-input" id="walk-planned" type="date" value="${v(w.planned_date)}"></div>
+
+      <div class="form-section-title">Result <span class="optional">(fill in after the walk)</span></div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Walk Date</label>
+          <input class="form-input" id="walk-date" type="date" value="${v(w.walk_date)}"></div>
+        <div class="form-group"><label class="form-label">Distance (km)</label>
+          <input class="form-input" id="walk-dist" type="number" step="0.01" placeholder="42.2" value="${v(w.distance_km)}" oninput="calcWalkPace()"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Time (H:MM:SS)</label>
+          <input class="form-input" id="walk-time" placeholder="7:45:30" maxlength="8" value="${v(w.finish_time)}" oninput="maskTimeHM(this); calcWalkPace();"></div>
+        <div class="form-group"><label class="form-label">Pace /km <span class="optional">(auto)</span></label>
+          <input class="form-input" id="walk-pace" readonly style="background:var(--bg)" value="${v(w.pace)}"></div>
+      </div>
+      <div class="form-group"><label class="form-label">Elevation (m) <span class="optional">(optional)</span></label>
+        <input class="form-input" id="walk-elev" type="number" placeholder="e.g. 180" value="${v(w.elevation_m)}"></div>
+
+      <div class="form-section-title">Links <span class="optional">(optional)</span></div>
+      <div class="form-group"><label class="form-label">YouTube video</label>
+        <input class="form-input" id="walk-video" placeholder="https://youtu.be/…" value="${v(w.video_url)}"></div>
+      <div class="form-group"><label class="form-label">Strava / Garmin activity</label>
+        <input class="form-input" id="walk-activity" placeholder="https://www.strava.com/activities/…" value="${v(w.activity_url)}"></div>
+      <div class="form-group"><label class="form-label">Photos (album link)</label>
+        <input class="form-input" id="walk-photos" placeholder="https://photos.app.goo.gl/…" value="${v(w.photos_url)}"></div>
+
+      <div class="form-group"><label class="form-label">Running scene <span class="optional">(parkruns, local races… short note about the city's running scene)</span></label>
+        <textarea class="form-input" id="walk-scene" rows="3" style="resize:vertical">${v(w.city_scene)}</textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" id="walk-save-btn" onclick="submitWalkForm(${walkId || 'null'})" style="background:var(--run)">${row ? 'Save Changes' : 'Save Walk'}</button>
+    </div>`);
+  if (row) { fillWalkCities(); document.getElementById('walk-city').value = String(row.cityId); }
+}
+
+function fillWalkCities() {
+  const cid = parseInt(document.getElementById('walk-country').value);
+  const sel = document.getElementById('walk-city');
+  const list = (walkCitiesCache || []).filter(c => c.country_id === cid);
+  sel.innerHTML = list.length
+    ? '<option value="">Select a city…</option>' + list.map(c => `<option value="${c.id}">${walkEsc(c.name)}${c.state ? ' · ' + walkEsc(c.state) : ''}</option>`).join('')
+    : '<option value="">Select a country first</option>';
+}
+
+async function submitWalkForm(walkId) {
+  const g = id => document.getElementById(id).value.trim();
+  const errorEl = document.getElementById('walk-form-error');
+  const btn = document.getElementById('walk-save-btn');
+  const cityId = parseInt(g('walk-city'));
+  const walkDate = g('walk-date') || null;
+  const time = g('walk-time') || null;
+  const distRaw = g('walk-dist'), elevRaw = g('walk-elev');
+  if (!cityId) { errorEl.innerHTML = '<div class="form-error">Select a country and a city.</div>'; return; }
+  if ((time || distRaw) && !walkDate) { errorEl.innerHTML = '<div class="form-error">Add the walk date to save a result.</div>'; return; }
+  const urlOrNull = id => { const raw = g(id); if (!raw) return null; const u = walkSafeUrl(raw); return u || null; };
+  const label = btn.textContent;
+  btn.disabled = true; btn.textContent = 'Saving...';
+  const payload = {
+    city_id: cityId, planned_date: g('walk-planned') || null, walk_date: walkDate,
+    distance_km: distRaw === '' ? null : parseFloat(distRaw), finish_time: time, pace: g('walk-pace') || null,
+    elevation_m: elevRaw === '' ? null : parseFloat(elevRaw),
+    video_url: urlOrNull('walk-video'), activity_url: urlOrNull('walk-activity'), photos_url: urlOrNull('walk-photos'),
+    city_scene: g('walk-scene') || null
+  };
+  const { error } = walkId
+    ? await sb.from('walking_marathons').update(payload).eq('id', walkId)
+    : await sb.from('walking_marathons').insert(payload);
+  if (error) {
+    const hint = /walking_marathons/.test(error.message) ? ' — run walking_setup.sql in the Supabase SQL Editor first.' : '';
+    errorEl.innerHTML = '<div class="form-error">Error: ' + walkEsc(error.message) + hint + '</div>';
+    btn.disabled = false; btn.textContent = label; return;
+  }
+  closeModal();
+  refreshWalks();
+}
+
 // ── Half Marathons tab on the home page: All / Visited Map / Race Map (same layout as Marathons) ──
 async function renderHalfMarathonsTab(content) {
   content.innerHTML = `
@@ -4246,6 +4702,10 @@ function setHomeTab(btn, tab) {
 
   if (tab === 'marathons') {
     renderMarathonsTab(content);
+    return;
+  }
+  if (tab === 'walking') {
+    renderWalkingTab(content);
     return;
   }
 
@@ -5213,14 +5673,18 @@ async function loadHeaderStats() {
   setStatBox('pk', (pkLocations||[]).length, pkDoneLocIds.size);
   // Marathons (tables may not exist yet: a missing table just counts as 0)
   const [{ data: marRaces }, { data: marResults }] = await Promise.all([
-    sb.from('marathon_races').select('id'),
+    sb.from('marathon_races').select('id, city_id'),
     sb.from('marathon_results').select('race_id')
   ]);
   const marRaceIds = new Set((marRaces || []).map(r => r.id));
   const marDone = new Set((marResults || []).map(r => r.race_id).filter(id => marRaceIds.has(id)));
   setStatBox('marathons', marRaceIds.size, marDone.size);
+  const marCityDone = new Set((marRaces || []).filter(r => marDone.has(r.id)).map(r => r.city_id));
   // No data yet for these: kept at 0
-  ['utmb','other','states'].forEach(k => setStatBox(k, 0, 0));
+  ['utmb','other'].forEach(k => setStatBox(k, 0, 0));
+  // Walking the World (missing table = 0)
+  const { data: walkData } = await sb.from('walking_marathons').select('id, city_id, walk_date');
+  setStatBox('walking', (walkData || []).length, (walkData || []).filter(w => w.walk_date).length);
 
   const hmDoneRaceIds = new Set((hmResults||[]).map(r => r.race_id));
   setStatBox('hm', (hmRaces||[]).length, hmDoneRaceIds.size);
@@ -5231,6 +5695,8 @@ async function loadHeaderStats() {
   (hmRaces||[]).forEach(r => { if (hmDoneRaceIds.has(r.id)) workedOnCityIds.add(r.city_id); });
   (allCities||[]).forEach(c => { if (c.visited) workedOnCityIds.add(c.id); });
   (tourismEntries||[]).forEach(t => { if (t.visit_date) workedOnCityIds.add(t.city_id); });
+  marCityDone.forEach(id => workedOnCityIds.add(id));                                   // marathons run
+  (walkData||[]).forEach(w => { if (w.walk_date) workedOnCityIds.add(w.city_id); });    // marathons walked
   setStatBox('cities', (allCities||[]).length, workedOnCityIds.size);
 
   const visitedCountryIds = new Set(
@@ -5486,10 +5952,10 @@ async function render() {
         <button class="home-tab active" id="home-tab-marathons" onclick="setHomeTab(this,'marathons')">🏁 Marathons</button>
         <button class="home-tab" onclick="setHomeTab(this,'halfmarathons')">🏅 Half Marathons</button>
         <button class="home-tab" onclick="setHomeTab(this,'parkruns')">🏃 Parkruns</button>
+        <button class="home-tab" onclick="setHomeTab(this,'walking')">🚶 Walking the World</button>
         <button class="home-tab">⛰️ UTMBs</button>
         <button class="home-tab">👟 Other Races</button>
         <button class="home-tab" onclick="setHomeTab(this,'countries')">🌍 Countries</button>
-        <button class="home-tab" onclick="setHomeTab(this,'states')">🗺️ States</button>
         <button class="home-tab" onclick="setHomeTab(this,'cities')">🏙️ Cities</button>
       </div>
 
