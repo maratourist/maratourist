@@ -1103,6 +1103,66 @@
   .city-hero { display: none; }
   .city-hero-img { display: none; }
   .city-hero-overlay { display: none; }
+
+  /* ── City page (travel magazine) ── */
+  .cm-hero{position:relative;border-radius:18px;min-height:300px;margin:6px 0 18px;overflow:hidden;color:#fff;display:flex;flex-direction:column;justify-content:flex-end;background-size:cover;background-position:center;}
+  .cm-hero.visited:not([style*="url"]){background:linear-gradient(135deg,#15803d,#0f766e 60%,#0e7490);}
+  .cm-hero.planned:not([style*="url"]){background:linear-gradient(135deg,#7c3aed,#6d28d9 55%,#4f46e5);}
+  .cm-hero-body{padding:26px 32px 28px;}
+  .cm-hero-where{font-size:14px;font-weight:600;opacity:.92;display:flex;align-items:center;gap:6px;margin-bottom:6px;}
+  .cm-hero-where span{opacity:.6;}
+  .cm-hero-name{font-family:'Barlow Condensed',sans-serif;font-size:76px;font-weight:800;line-height:.95;letter-spacing:-1px;text-shadow:0 2px 18px rgba(0,0,0,.35);}
+  .cm-hero-tag{font-size:17px;font-style:italic;opacity:.92;margin-top:8px;}
+  .cm-hero-pills{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;}
+  .cm-pill{padding:5px 14px;border-radius:99px;font-size:12.5px;font-weight:700;backdrop-filter:blur(6px);}
+  .cm-pill.ok{background:rgba(34,197,94,.9);color:#fff;} .cm-pill.plan{background:rgba(139,92,246,.92);color:#fff;}
+  .cm-admin{position:absolute;top:14px;right:14px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;}
+  .cm-admin button{border:none;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;background:rgba(255,255,255,.92);color:#1a1a1a;}
+  .cm-numbers{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px;margin-bottom:26px;}
+  .cm-num{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px 12px;text-align:center;box-shadow:var(--shadow);}
+  .cm-num-i{font-size:20px;margin-bottom:4px;} .cm-num-v{font-family:'Barlow Condensed',sans-serif;font-size:21px;font-weight:700;line-height:1.1;white-space:nowrap;}
+  .cm-num-l{font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-top:4px;}
+  .cm-numbers-empty{font-size:13px;color:var(--muted);background:var(--card);border:1.5px dashed var(--border);border-radius:12px;padding:14px 18px;margin-bottom:20px;}
+  .cm-h{font-family:'Barlow Condensed',sans-serif;font-size:26px;font-weight:800;margin:30px 0 14px;letter-spacing:-.2px;}
+  .cm-events{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:14px;}
+  .cm-ev-card{background:var(--card);border:1px solid var(--border);border-top:4px solid var(--ev);border-radius:14px;padding:16px 16px 12px;box-shadow:var(--shadow);display:flex;flex-direction:column;}
+  .cm-ev-head{display:flex;align-items:center;gap:8px;margin-bottom:10px;}
+  .cm-ev-icon{font-size:20px;} .cm-ev-title{font-size:13px;font-weight:800;flex:1;}
+  .cm-ev-count{font-family:'Barlow Condensed',sans-serif;font-size:24px;font-weight:700;color:var(--ev);} .cm-ev-count span{color:var(--muted);font-weight:400;font-size:17px;}
+  .cm-bar{height:5px;background:var(--border);border-radius:99px;overflow:hidden;margin-bottom:12px;} .cm-bar div{height:100%;background:var(--ev);border-radius:99px;}
+  .cm-ev-list{flex:1;} .cm-ev-row{display:flex;align-items:center;gap:9px;padding:7px 0;border-top:1px solid var(--border);}
+  .cm-ev-row:first-child{border-top:none;}
+  .cm-ev-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;} .cm-ev-row.done .cm-ev-dot{background:#22c55e;} .cm-ev-row.plan .cm-ev-dot{background:#8b5cf6;}
+  .cm-ev-main{flex:1;min-width:0;} .cm-ev-name{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .cm-ev-meta{font-size:11.5px;color:var(--muted);} .cm-ev-row.plan .cm-ev-meta{color:#8b5cf6;}
+  .cm-ev-time{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;}
+  .cm-ev-empty,.cm-ev-more{font-size:12px;color:var(--muted);padding:6px 0;}
+  .cm-ev-add{margin-top:8px;border:1.5px dashed var(--border);background:none;border-radius:8px;padding:6px;font-size:12px;font-weight:700;color:var(--muted);cursor:pointer;}
+  .cm-ev-add:hover{border-color:var(--ev);color:var(--ev);}
+  .cm-about{display:grid;grid-template-columns:1fr;gap:14px;}
+  .cm-long-v{font-size:14.5px;line-height:1.75;white-space:pre-wrap;} .cm-wiki{display:inline-block;margin-top:8px;font-size:12px;font-weight:700;color:var(--blue);text-decoration:none;}
+  .cm-about-edit textarea,.cm-about-edit input{width:100%;padding:10px 14px;font-size:13px;border:1.5px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);outline:none;font-family:inherit;}
+  .cm-about-edit button{padding:10px 16px;font-size:13px;font-weight:600;border:none;border-radius:8px;background:var(--blue);color:#fff;cursor:pointer;}
+  .cm-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;}
+  .cm-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px 18px;box-shadow:var(--shadow);}
+  .cm-card-title{font-size:14px;font-weight:800;margin-bottom:10px;}
+  .cm-fact{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--border);font-size:13px;}
+  .cm-card-title + .cm-fact{border-top:none;} .cm-fact-l{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);}
+  .cm-fact .cm-fact-l{align-self:center;} .cm-fact-v{font-weight:700;text-align:right;}
+  .cm-long{margin-top:10px;} .cm-long .cm-long-v{font-size:13px;line-height:1.6;}
+  .cm-visit{display:grid;grid-template-columns:240px 1fr;gap:20px;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px 20px;box-shadow:var(--shadow);}
+  @media(max-width:760px){.cm-visit{grid-template-columns:1fr;} .cm-hero-name{font-size:52px;}}
+  .cm-links{display:flex;flex-direction:column;gap:8px;margin-top:12px;}
+  .cm-link{display:block;padding:8px 12px;border-radius:9px;background:var(--bg);border:1px solid var(--border);font-size:13px;font-weight:700;color:var(--text);text-decoration:none;}
+  .cm-link:hover{border-color:var(--blue);color:var(--blue);}
+  .cm-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;}
+  .cm-photo{position:relative;aspect-ratio:4/3;border-radius:12px;overflow:hidden;cursor:pointer;background:var(--bg);}
+  .cm-photo img{width:100%;height:100%;object-fit:cover;display:block;}
+  .cm-photo.empty{border:1.5px dashed var(--border);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--muted);font-size:12px;}
+  .cm-photo-tools{position:absolute;inset:auto 6px 6px auto;display:flex;gap:4px;} .cm-photo-tools button{border:none;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;background:rgba(255,255,255,.92);}
+  .cm-map{height:420px;border-radius:14px;overflow:hidden;border:1px solid var(--border);}
+  .cm-legend{display:flex;gap:16px;margin-top:8px;font-size:12px;color:var(--muted);} .cm-legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;}
+
   .city-info-block {
     margin-bottom: 24px;
   }
@@ -2261,6 +2321,557 @@ async function renderCityMap(city) {
     map.fitBounds(group.getBounds(), { padding: [40, 40], maxZoom: 14 });
   }
 }
+
+// ═══════════════════════════════════════════════════════════
+// CITY PAGE — travel-magazine layout
+// Hero · key numbers · Maratourist log · About · City profile · My visit · Gallery · Map
+// Profile data lives in the table city_profile (one row per city)
+// ═══════════════════════════════════════════════════════════
+const CP_EV = {
+  mar:  { icon: '🏁', label: 'Marathons',      color: '#dc2626' },
+  hm:   { icon: '🏅', label: 'Half Marathons', color: '#f59e0b' },
+  pk:   { icon: '🏃', label: 'Parkruns',       color: '#16a34a' },
+  walk: { icon: '🚶', label: 'Walking the World', color: '#0ea5e9' }
+};
+// Fields of the city profile. type: n = number, t = short text, a = long text
+const CP_SECTIONS = [
+  { id: 'basics', title: '🧭 At a glance', fields: [
+    { k: 'founded_year', l: 'Founded', t: 'n', f: v => String(v) },
+    { k: 'area_km2', l: 'Area', t: 'n', f: v => Number(v).toLocaleString('en-US') + ' km²' },
+    { k: 'elevation_m', l: 'Elevation', t: 'n', f: v => Number(v).toLocaleString('en-US') + ' m' },
+    { k: 'timezone', l: 'Time zone', t: 't' },
+    { k: 'languages', l: 'Languages', t: 't' },
+    { k: 'currency', l: 'Currency', t: 't' },
+    { k: 'climate', l: 'Climate', t: 't' },
+    { k: 'best_time', l: 'Best time to visit', t: 't' } ] },
+  { id: 'economy', title: '💰 Economy', fields: [
+    { k: 'gdp_billion_usd', l: 'GDP', t: 'n', hint: 'US$ billion', f: v => 'US$ ' + Number(v).toLocaleString('en-US') + ' B' },
+    { k: 'gdp_per_capita_usd', l: 'GDP per capita', t: 'n', hint: 'US$', f: v => 'US$ ' + Number(v).toLocaleString('en-US') },
+    { k: 'cost_of_living', l: 'Cost of living', t: 't' } ] },
+  { id: 'travel', title: '✈️ Travel & transport', fields: [
+    { k: 'airports', l: 'Airports', t: 'n', f: v => String(v) },
+    { k: 'main_airport', l: 'Main airport', t: 't' },
+    { k: 'tourists_millions', l: 'Tourists per year', t: 'n', hint: 'millions', f: v => Number(v).toLocaleString('en-US') + ' M' },
+    { k: 'getting_there', l: 'Getting there', t: 'a' },
+    { k: 'public_transport', l: 'Getting around', t: 'a' } ] },
+  { id: 'food', title: '🍜 Food & culture', fields: [
+    { k: 'cuisine', l: 'Cuisine', t: 'a' },
+    { k: 'signature_dishes', l: 'Signature dishes', t: 't' } ] },
+  { id: 'story', title: '📜 Story', fields: [
+    { k: 'nickname', l: 'Tagline / nickname', t: 't' },
+    { k: 'history', l: 'History', t: 'a' } ] }
+];
+const CP_VISIT_FIELDS = [
+  { k: 'visit_dates', l: 'When I visited', t: 't', ph: 'e.g. Dec 2026' },
+  { k: 'rating', l: 'My rating (1-5)', t: 'n' },
+  { k: 'why_visit', l: 'Why I went', t: 'a' },
+  { k: 'diary', l: 'Diary / notes', t: 'a' },
+  { k: 'blog_url', l: 'Blog post link', t: 't', ph: 'https://…' },
+  { k: 'video_url', l: 'YouTube video', t: 't', ph: 'https://youtu.be/…' },
+  { k: 'strava_url', l: 'Strava / Garmin', t: 't', ph: 'https://www.strava.com/…' },
+  { k: 'photos_url', l: 'Photo album', t: 't', ph: 'https://photos.app.goo.gl/…' }
+];
+let cpState = { city: null, country: null, profile: {}, events: null };
+
+function cpSec(t) {
+  if (!t) return null;
+  const p = String(t).split(':').map(Number);
+  if (p.some(isNaN)) return null;
+  return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p.length === 2 ? p[0] * 60 + p[1] : null;
+}
+function cpFmtDate(d) {
+  if (!d) return '';
+  const dt = new Date(String(d).slice(0, 10) + 'T00:00:00');
+  return isNaN(dt) ? '' : dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+function cpBest(rows) {
+  let best = null, bs = Infinity;
+  rows.forEach(r => { const s = cpSec(r.finish_time); if (s != null && s < bs) { bs = s; best = r.finish_time; } });
+  return best;
+}
+function cpLatest(rows) {
+  return [...rows].sort((a, b) => String(b.run_date || '').localeCompare(String(a.run_date || '')))[0] || null;
+}
+
+async function cpLoadEvents(cityId) {
+  const [mar, hm, pkl, walks] = await Promise.all([
+    sb.from('marathon_races').select('*').eq('city_id', cityId),
+    sb.from('half_marathon_races').select('id, name').eq('city_id', cityId),
+    sb.from('parkrun_locations').select('id, name, latitude, longitude').eq('city_id', cityId),
+    sb.from('walking_marathons').select('*').eq('city_id', cityId)
+  ]);
+  const marR = mar.data || [], hmR = hm.data || [], pkR = pkl.data || [];
+  const [marRes, hmRes, pkRes] = await Promise.all([
+    marR.length ? sb.from('marathon_results').select('race_id, run_date, finish_time').in('race_id', marR.map(r => r.id)) : { data: [] },
+    hmR.length ? sb.from('half_marathon_results').select('race_id, run_date, finish_time').in('race_id', hmR.map(r => r.id)) : { data: [] },
+    pkR.length ? sb.from('parkrun_results').select('location_id, run_date, finish_time').in('location_id', pkR.map(r => r.id)) : { data: [] }
+  ]);
+  const by = (arr, key) => (arr || []).reduce((o, r) => ((o[r[key]] = o[r[key]] || []).push(r), o), {});
+  const mRes = by(marRes.data, 'race_id'), hRes = by(hmRes.data, 'race_id'), pRes = by(pkRes.data, 'location_id');
+  const ev = { mar: [], hm: [], pk: [], walk: [] };
+  marR.forEach(r => {
+    const res = mRes[r.id] || [], last = cpLatest(res);
+    ev.mar.push({ name: r.name, done: res.length > 0, meta: res.length ? cpFmtDate(last.run_date) : (r.race_date ? 'Planned · ' + cpFmtDate(r.race_date) : 'Planned'), time: cpBest(res), sort: last ? last.run_date : '9' });
+  });
+  hmR.forEach(r => {
+    const res = hRes[r.id] || [], last = cpLatest(res);
+    ev.hm.push({ name: r.name, done: res.length > 0, meta: res.length ? (res.length > 1 ? res.length + ' runs · last ' : '') + cpFmtDate(last.run_date) : 'Planned', time: cpBest(res), sort: last ? last.run_date : '9' });
+  });
+  pkR.forEach(r => {
+    const res = pRes[r.id] || [], last = cpLatest(res);
+    ev.pk.push({ name: r.name, done: res.length > 0, meta: res.length ? res.length + (res.length === 1 ? ' run' : ' runs') + ' · last ' + cpFmtDate(last.run_date) : 'Planned', time: cpBest(res), sort: last ? last.run_date : '9', lat: r.latitude, lng: r.longitude });
+  });
+  (walks.data || []).forEach(w => {
+    const links = [w.video_url && ['▶', w.video_url], w.activity_url && ['🗺', w.activity_url]].filter(Boolean)
+      .map(([i, u]) => `<a href="${walkEsc(walkSafeUrl(u))}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="text-decoration:none;margin-left:6px;">${i}</a>`).join('');
+    ev.walk.push({ name: 'Marathon walk', done: !!w.walk_date, meta: w.walk_date ? cpFmtDate(w.walk_date) : (w.planned_date ? 'Planned · ' + cpFmtDate(w.planned_date) : 'Planned'), time: w.finish_time, extra: links, sort: w.walk_date || '9' });
+  });
+  Object.values(ev).forEach(a => a.sort((x, y) => (x.done === y.done ? String(y.sort).localeCompare(String(x.sort)) : x.done ? -1 : 1)));
+  return ev;
+}
+
+function cpEventPanels(ev) {
+  const add = {
+    mar: 'openMarathonRaceForm()', hm: `openHalfMarathonRaceForm(${cpState.city.id})`,
+    pk: `openParkrunLocationForm(${cpState.city.id})`, walk: 'openWalkForm()'
+  };
+  return '<div class="cm-events">' + Object.keys(CP_EV).map(k => {
+    const m = CP_EV[k], rows = ev[k], done = rows.filter(r => r.done).length, total = rows.length;
+    const list = rows.length ? rows.slice(0, 5).map(r => `<div class="cm-ev-row ${r.done ? 'done' : 'plan'}">
+        <span class="cm-ev-dot"></span>
+        <div class="cm-ev-main"><div class="cm-ev-name">${walkEsc(r.name)}</div><div class="cm-ev-meta">${walkEsc(r.meta || '')}${r.extra || ''}</div></div>
+        ${r.time ? `<div class="cm-ev-time">${walkEsc(r.time)}</div>` : ''}</div>`).join('')
+        + (rows.length > 5 ? `<div class="cm-ev-more">+ ${rows.length - 5} more</div>` : '')
+      : '<div class="cm-ev-empty">Nothing registered here yet</div>';
+    return `<div class="cm-ev-card" style="--ev:${m.color}">
+      <div class="cm-ev-head"><span class="cm-ev-icon">${m.icon}</span><span class="cm-ev-title">${m.label}</span>
+        <span class="cm-ev-count">${total ? `<b>${done}</b><span>/${total}</span>` : '–'}</span></div>
+      <div class="cm-bar"><div style="width:${total ? done / total * 100 : 0}%"></div></div>
+      <div class="cm-ev-list">${list}</div>
+      <button class="cm-ev-add admin-only" onclick="${add[k]}">+ Add</button></div>`;
+  }).join('') + '</div>';
+}
+
+function cpFactValue(f, v) { return f.f ? f.f(v) : String(v); }
+function cpHasVal(v) { return v !== null && v !== undefined && v !== ''; }
+
+function cpKeyNumbers(city, p) {
+  const items = [];
+  if (city.population) items.push(['👥', Number(city.population).toLocaleString('en-US'), 'Population']);
+  if (cpHasVal(p.founded_year)) items.push(['📅', p.founded_year, 'Founded']);
+  if (cpHasVal(p.area_km2)) items.push(['📐', Number(p.area_km2).toLocaleString('en-US') + ' km²', 'Area']);
+  if (cpHasVal(p.gdp_billion_usd)) items.push(['💰', 'US$ ' + Number(p.gdp_billion_usd).toLocaleString('en-US') + ' B', 'GDP']);
+  if (cpHasVal(p.gdp_per_capita_usd)) items.push(['💵', 'US$ ' + Number(p.gdp_per_capita_usd).toLocaleString('en-US'), 'GDP / capita']);
+  if (cpHasVal(p.airports)) items.push(['✈️', p.airports, 'Airports']);
+  if (cpHasVal(p.tourists_millions)) items.push(['🧳', Number(p.tourists_millions).toLocaleString('en-US') + ' M', 'Tourists / yr']);
+  if (cpHasVal(p.elevation_m)) items.push(['⛰️', Number(p.elevation_m).toLocaleString('en-US') + ' m', 'Elevation']);
+  if (!items.length) return '<div class="cm-numbers-empty admin-only">Add city numbers (GDP, airports, tourists…) with “✏️ Edit city profile” above.</div>';
+  return '<div class="cm-numbers">' + items.map(([i, v, l]) => `<div class="cm-num"><div class="cm-num-i">${i}</div><div class="cm-num-v">${walkEsc(v)}</div><div class="cm-num-l">${l}</div></div>`).join('') + '</div>';
+}
+
+function cpProfileCards(p) {
+  const cards = CP_SECTIONS.filter(s => s.id !== 'story').map(s => {
+    const have = s.fields.filter(f => cpHasVal(p[f.k]));
+    if (!have.length) return '';
+    const short = have.filter(f => f.t !== 'a').map(f => `<div class="cm-fact"><span class="cm-fact-l">${f.l}</span><span class="cm-fact-v">${walkEsc(cpFactValue(f, p[f.k]))}</span></div>`).join('');
+    const long = have.filter(f => f.t === 'a').map(f => `<div class="cm-long"><div class="cm-fact-l">${f.l}</div><div class="cm-long-v">${walkEsc(p[f.k])}</div></div>`).join('');
+    return `<div class="cm-card"><div class="cm-card-title">${s.title}</div>${short}${long}</div>`;
+  }).join('');
+  return cards ? '<div class="cm-cards">' + cards + '</div>'
+    : '<div class="cm-numbers-empty admin-only">No city data yet — use “✏️ Edit city profile” to add transport, economy, food, history…</div>';
+}
+
+function cpVisitSection(p, city) {
+  const linkBtn = (u, label) => cpHasVal(u) ? `<a class="cm-link" href="${walkEsc(walkSafeUrl(u))}" target="_blank" rel="noopener">${label}</a>` : '';
+  const links = linkBtn(p.blog_url, '📝 Blog post') + linkBtn(p.video_url, '▶️ Video') + linkBtn(p.strava_url, '🗺️ Strava') + linkBtn(p.photos_url, '📷 Album');
+  const stars = p.rating ? '⭐'.repeat(Math.min(5, Math.round(p.rating))) : '';
+  const has = [p.visit_dates, p.why_visit, p.diary, links, stars].some(x => cpHasVal(x) && x !== '');
+  if (!has) return '<div class="cm-numbers-empty admin-only">Tell the story of your visit: why you went, notes, blog/YouTube links (“✏️ Edit city profile”).</div>';
+  return `<div class="cm-visit">
+    <div class="cm-visit-side">
+      ${p.visit_dates ? `<div class="cm-fact"><span class="cm-fact-l">When</span><span class="cm-fact-v">${walkEsc(p.visit_dates)}</span></div>` : ''}
+      ${stars ? `<div class="cm-fact"><span class="cm-fact-l">Rating</span><span class="cm-fact-v">${stars}</span></div>` : ''}
+      ${links ? `<div class="cm-links">${links}</div>` : ''}
+    </div>
+    <div class="cm-visit-text">
+      ${p.why_visit ? `<div class="cm-fact-l">Why I went</div><div class="cm-long-v">${walkEsc(p.why_visit)}</div>` : ''}
+      ${p.diary ? `<div class="cm-fact-l" style="margin-top:12px">Diary</div><div class="cm-long-v">${walkEsc(p.diary)}</div>` : ''}
+    </div></div>`;
+}
+
+function cpGallery(city) {
+  const fields = ['photo_1', 'photo_2', 'photo_3', 'photo_4', 'photo_5'];
+  const admin = isAdmin();
+  const slots = fields.map((f, i) => {
+    const url = city[f];
+    if (!url && !admin) return '';
+    if (!url) return `<div class="cm-photo empty admin-only" onclick="uploadCityPhoto(${city.id},'${f}')"><span>📷</span><span>Add photo</span></div>`;
+    return `<div class="cm-photo" data-url="${walkEsc(walkSafeUrl(url))}" onclick="window.open(this.dataset.url,'_blank')"><img src="${walkEsc(walkSafeUrl(url))}" alt="${walkEsc(city.name)} photo ${i + 1}" loading="lazy">
+      <div class="cm-photo-tools admin-only"><button onclick="event.stopPropagation();uploadCityPhoto(${city.id},'${f}')">Change</button><button onclick="event.stopPropagation();removeCityPhoto(${city.id},'${f}')">Remove</button></div></div>`;
+  }).join('');
+  if (!slots.replace(/\s/g, '')) return '';
+  return '<div class="cm-gallery">' + slots + '</div>';
+}
+
+async function cpRenderMap(city, ev) {
+  const box = document.getElementById('cm-map');
+  if (!box) return;
+  if (!document.getElementById('leaflet-css')) {
+    const link = document.createElement('link');
+    link.id = 'leaflet-css'; link.rel = 'stylesheet';
+    link.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';
+    document.head.appendChild(link);
+  }
+  if (!window.L) {
+    await new Promise(resolve => {
+      const s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
+      s.onload = resolve; s.onerror = resolve; document.head.appendChild(s);
+    });
+  }
+  if (!window.L || !document.getElementById('cm-map')) { box.innerHTML = '<div class="cm-numbers-empty">Map unavailable right now.</div>'; return; }
+  if (box._leaflet_map) { box._leaflet_map.remove(); delete box._leaflet_id; }
+  const hasCenter = city.latitude != null && city.longitude != null;
+  const pks = ev.pk.filter(r => r.lat != null && r.lng != null);
+  if (!hasCenter && !pks.length) { box.innerHTML = '<div class="cm-numbers-empty">No coordinates for this city yet.</div>'; return; }
+  const center = hasCenter ? [city.latitude, city.longitude] : [pks[0].lat, pks[0].lng];
+  const map = L.map(box, { center, zoom: 12, scrollWheelZoom: false });
+  box._leaflet_map = map;
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(map);
+  const pin = fill => L.divIcon({
+    className: '',
+    html: `<svg width="28" height="40" viewBox="0 0 28 40" xmlns="http://www.w3.org/2000/svg"><path d="M14 0C6.27 0 0 6.27 0 14c0 9.33 14 26 14 26S28 23.33 28 14C28 6.27 21.73 0 14 0z" fill="${fill}" stroke="#fff" stroke-width="2"/><circle cx="14" cy="14" r="6" fill="#fff"/></svg>`,
+    iconSize: [28, 40], iconAnchor: [14, 40], popupAnchor: [0, -42]
+  });
+  const GREEN = '#22c55e', PURPLE = '#8b5cf6';
+  const markers = [];
+  if (hasCenter) {
+    const centerEvents = [].concat(ev.mar, ev.hm, ev.walk);
+    const anyDone = centerEvents.some(r => r.done) || ev.pk.some(r => r.done);
+    const lines = Object.keys(CP_EV).filter(k => k !== 'pk').flatMap(k => ev[k].map(r => `${CP_EV[k].icon} ${walkEsc(r.name)} ${r.done ? '✓' : '(planned)'}`)).join('<br>');
+    markers.push(L.marker(center, { icon: pin(city.__visited || anyDone ? GREEN : PURPLE) }).addTo(map)
+      .bindPopup(`<div style="font-family:-apple-system,sans-serif;min-width:150px;"><div style="font-weight:800;margin-bottom:4px;">🏙️ ${walkEsc(city.name)}</div>${lines || '<span style="color:#888">No events here</span>'}</div>`));
+  }
+  pks.forEach(r => markers.push(L.marker([r.lat, r.lng], { icon: pin(r.done ? GREEN : PURPLE) }).addTo(map)
+    .bindPopup(`<div style="font-family:-apple-system,sans-serif;"><div style="font-weight:700;">🏃 ${walkEsc(r.name)}</div><div style="font-size:12px;color:${r.done ? '#16a34a' : '#8b5cf6'};font-weight:700;">${r.done ? '✓ Done' : 'Planned'}</div></div>`)));
+  if (markers.length > 1) map.fitBounds(L.featureGroup(markers).getBounds(), { padding: [40, 40], maxZoom: 14 });
+}
+
+async function cpRefreshEvents() {
+  const host = document.getElementById('cm-events-host');
+  if (!host || !cpState.city) return;
+  statsLoaded = false;
+  const ev = await cpLoadEvents(cpState.city.id);
+  cpState.events = ev;
+  host.innerHTML = cpEventPanels(ev);
+  cpRenderMap(cpState.city, ev);
+  const anyDone = Object.values(ev).some(a => a.some(r => r.done));
+  if (anyDone && !cpState.city.visited) { const pill = document.getElementById('cm-status-pill'); if (pill && pill.dataset.state === 'planned') render(); }
+}
+
+async function cpToggleVisited(cityId, val) {
+  await sb.from('cities').update({ visited: val }).eq('id', cityId);
+  statsLoaded = false;
+  render();
+}
+
+async function cpRenderPage(main, cityData, country) {
+  const [{ data: prof }, ev] = await Promise.all([
+    sb.from('city_profile').select('*').eq('city_id', cityData.id).maybeSingle(),
+    cpLoadEvents(cityData.id)
+  ]);
+  const p = prof || {};
+  const anyDone = Object.values(ev).some(a => a.some(r => r.done));
+  const visited = !!(cityData.visited || anyDone);
+  cityData.__visited = visited;
+  cpState = { city: cityData, country, profile: p, events: ev };
+
+  const flag = countryFlagImg(country.flag_emoji, country.name);
+  const heroBg = cityData.cover_photo ? `background-image:linear-gradient(180deg,rgba(0,0,0,.15) 0%,rgba(0,0,0,.72) 100%),url('${walkSafeUrl(cityData.cover_photo).replace(/'/g, '%27').replace(/\(/g, '%28').replace(/\)/g, '%29').replace(/"/g, '%22')}');` : '';
+  const pill = visited
+    ? `<span class="cm-pill ok" id="cm-status-pill" data-state="visited">✓ Visited${p.visit_dates ? ' · ' + walkEsc(p.visit_dates) : ''}</span>`
+    : '<span class="cm-pill plan" id="cm-status-pill" data-state="planned">💜 Want to go</span>';
+  const wikiUrl = cityData.wikipedia_url || '';
+  const adminBar = `<div class="cm-admin admin-only">
+      <button onclick="uploadCityPhoto(${cityData.id},'cover_photo')">📷 Cover</button>
+      <button onclick="openCityProfileForm()">✏️ Edit city profile</button>
+      <button onclick="cpToggleVisited(${cityData.id},${cityData.visited ? 'false' : 'true'})">${cityData.visited ? '↩︎ Unmark visited' : '✓ Mark visited'}</button>
+    </div>`;
+
+  const about = `<div class="cm-about">
+      <div class="cm-about-text">
+        <div id="wiki-summary-area"></div>
+        ${p.history ? `<div class="cm-fact-l" style="margin-top:14px">History</div><div class="cm-long-v">${walkEsc(p.history)}</div>` : ''}
+      </div>
+      <div class="admin-only cm-about-edit">
+        <textarea id="city-desc-input" rows="4" placeholder="City description (shown instead of Wikipedia)…">${walkEsc(cityData.description || '')}</textarea>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <input id="wiki-url-input" type="text" value="${walkEsc(wikiUrl)}" placeholder="Wikipedia URL (optional)">
+          <button onclick="saveCityDescription(${cityData.id})">Save</button>
+        </div>
+      </div>
+    </div>`;
+
+  main.innerHTML = `
+    <div class="back-btn" onclick="go('country',${state.country})">‹ Back to ${walkEsc(country.name)}</div>
+    <div class="cm-hero ${visited ? 'visited' : 'planned'}" style="${heroBg}">
+      ${adminBar}
+      <div class="cm-hero-body">
+        <div class="cm-hero-where">${flag} ${walkEsc(country.name)}${cityData.state ? ' <span>›</span> ' + walkEsc(cityData.state) : ''}</div>
+        <div class="cm-hero-name">${walkEsc(cityData.name)}</div>
+        ${p.nickname ? `<div class="cm-hero-tag">${walkEsc(p.nickname)}</div>` : ''}
+        <div class="cm-hero-pills">${pill}</div>
+      </div>
+    </div>
+    ${cpKeyNumbers(cityData, p)}
+    <div class="cm-h">🏃 The Maratourist log</div>
+    <div id="cm-events-host">${cpEventPanels(ev)}</div>
+    <div class="cm-h">📖 About ${walkEsc(cityData.name)}</div>
+    ${about}
+    <div class="cm-h">🌆 City profile</div>
+    ${cpProfileCards(p)}
+    ${visited ? `<div class="cm-h">📝 My visit</div>${cpVisitSection(p, cityData)}` : ''}
+    ${visited && cpGallery(cityData) ? `<div class="cm-h">📷 Gallery</div>${cpGallery(cityData)}` : ''}
+    <div class="cm-h">🗺️ Map</div>
+    <div id="cm-map" class="cm-map"></div>
+    <div class="cm-legend"><span><i style="background:#22c55e"></i>Done</span><span><i style="background:#8b5cf6"></i>Planned / want to go</span></div>`;
+
+  window._onModalClose = cpRefreshEvents;
+  const wikiArea = document.getElementById('wiki-summary-area');
+  if (cityData.description) {
+    if (wikiArea) wikiArea.innerHTML = `<div class="cm-long-v">${walkEsc(cityData.description)}</div>${wikiUrl ? `<a href="${walkEsc(walkSafeUrl(wikiUrl))}" target="_blank" rel="noopener" class="cm-wiki">📖 Read more on Wikipedia ↗</a>` : ''}`;
+  } else if (wikiUrl) {
+    loadWikiSummary(wikiUrl);
+  } else if (wikiArea) {
+    wikiArea.innerHTML = '<div class="cm-numbers-empty admin-only">No description yet — write one below or add a Wikipedia URL.</div>';
+  }
+  cpRenderMap(cityData, ev);
+}
+
+// ── "Fill from Wikipedia": pulls as much as possible from Wikipedia + Wikidata into the profile form ──
+const CP_WIKI = 'https://en.wikipedia.org/w/api.php', CP_WD = 'https://www.wikidata.org/w/api.php';
+async function cpApi(base, params) {
+  const r = await fetch(base + '?' + new URLSearchParams({ format: 'json', origin: '*', ...params }));
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+function cpClean(t) {
+  return String(t || '').replace(/\[[^\]]{1,30}\]/g, '').replace(/\u00a0/g, ' ').replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
+}
+function cpTrim(t, n) {
+  t = cpClean(t);
+  if (t.length <= n) return t;
+  const cut = t.slice(0, n), i = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('.\n'));
+  return (i > n * 0.5 ? cut.slice(0, i + 1) : cut.replace(/\s+\S*$/, '') + '…').trim();
+}
+async function cpWikiTitle(city, country) {
+  if (city.wikipedia_url) {
+    try { return decodeURIComponent(new URL(city.wikipedia_url).pathname.split('/').pop()).replace(/_/g, ' '); } catch (e) {}
+  }
+  for (const q of [city.name + ' ' + (city.state || '') + ' ' + country.name, city.name + ' ' + country.name]) {
+    const d = await cpApi(CP_WIKI, { action: 'query', list: 'search', srsearch: q, srlimit: '1' });
+    const hit = d.query && d.query.search && d.query.search[0];
+    if (hit) return hit.title;
+  }
+  return null;
+}
+async function cpQid(title) {
+  const d = await cpApi(CP_WIKI, { action: 'query', prop: 'pageprops', ppprop: 'wikibase_item', titles: title, redirects: '1' });
+  const pg = Object.values((d.query && d.query.pages) || {})[0];
+  return pg && pg.pageprops ? pg.pageprops.wikibase_item : null;
+}
+async function cpSections(title) {
+  const d = await cpApi(CP_WIKI, { action: 'parse', page: title, prop: 'sections', redirects: '1' });
+  return (d.parse && d.parse.sections) || [];
+}
+async function cpSectionText(title, idx) {
+  const d = await cpApi(CP_WIKI, { action: 'parse', page: title, section: String(idx), prop: 'text', redirects: '1', disabletoc: '1' });
+  const html = d.parse && d.parse.text && d.parse.text['*'];
+  if (!html) return '';
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  doc.querySelectorAll('sup, style, table, figure, .mw-editsection, .thumb, .hatnote, .navbox, .reference').forEach(e => e.remove());
+  // only the paragraphs before the first sub-heading
+  const out = [];
+  for (const el of doc.querySelector('.mw-parser-output') ? doc.querySelector('.mw-parser-output').children : []) {
+    if (/^H[2-6]$/.test(el.tagName) || (el.classList && el.classList.contains('mw-heading'))) { if (out.length) break; else continue; }
+    if (el.tagName === 'P') { const t = cpClean(el.textContent); if (t.length > 40) out.push(t); }
+  }
+  return out.join('\n\n');
+}
+function cpFindSection(secs, re) { return secs.find(s => re.test(String(s.line).replace(/<[^>]+>/g, '').trim())); }
+function cpQty(claims, p, unitMap) {
+  const c = claims[p] && claims[p].find(x => x.rank !== 'deprecated' && x.mainsnak && x.mainsnak.datavalue);
+  if (!c) return null;
+  const v = c.mainsnak.datavalue.value;
+  const amount = parseFloat(v.amount), unit = String(v.unit || '').split('/').pop();
+  if (isNaN(amount)) return null;
+  return unitMap ? (unitMap[unit] != null ? amount * unitMap[unit] : null) : amount;
+}
+async function cpLabels(ids) {
+  ids = [...new Set(ids)].filter(Boolean);
+  if (!ids.length) return {};
+  const d = await cpApi(CP_WD, { action: 'wbgetentities', ids: ids.join('|'), props: 'labels', languages: 'en' });
+  const o = {};
+  Object.values(d.entities || {}).forEach(e => { if (e.labels && e.labels.en) o[e.id] = e.labels.en.value; });
+  return o;
+}
+const cpItemIds = (claims, p) => ((claims[p] || []).map(c => c.mainsnak && c.mainsnak.datavalue && c.mainsnak.datavalue.value && c.mainsnak.datavalue.value.id).filter(Boolean));
+
+async function cpFillFromWikipedia() {
+  const btn = document.getElementById('cp-wiki-btn'), msg = document.getElementById('cp-wiki-msg');
+  const city = cpState.city, country = cpState.country;
+  btn.disabled = true; btn.textContent = '⏳ Reading Wikipedia…';
+  msg.style.color = 'var(--muted)'; msg.textContent = 'Looking up ' + city.name + '…';
+  const got = {}, notes = [];
+  try {
+    const title = await cpWikiTitle(city, country);
+    if (!title) throw new Error('No Wikipedia article found for this city');
+    const [qid, secs, cqid] = await Promise.all([cpQid(title), cpSections(title).catch(() => []), cpQid(country.name).catch(() => null)]);
+
+    // ── Wikidata: numbers, dates, labels
+    if (qid) {
+      const [ent, cent] = await Promise.all([
+        cpApi(CP_WD, { action: 'wbgetentities', ids: qid, props: 'claims' }),
+        cqid ? cpApi(CP_WD, { action: 'wbgetentities', ids: cqid, props: 'claims' }).catch(() => null) : null
+      ]);
+      const cl = (ent.entities && ent.entities[qid] && ent.entities[qid].claims) || {};
+      const ccl = cent && cent.entities && cent.entities[cqid] ? cent.entities[cqid].claims : {};
+      const inc = cl.P571 && cl.P571.find(c => c.mainsnak && c.mainsnak.datavalue);
+      if (inc) { const m = String(inc.mainsnak.datavalue.value.time).match(/^\+(\d{1,4})/); if (m) got.founded_year = parseInt(m[1], 10); }
+      const area = cpQty(cl, 'P2046', { Q712226: 1, Q25343: 1e-6, Q232291: 2.58999, Q35852: 0.01 });
+      if (area) got.area_km2 = Math.round(area * 10) / 10;
+      const elev = cpQty(cl, 'P2044', { Q11573: 1, Q3710: 0.3048 });
+      if (elev != null) got.elevation_m = Math.round(elev);
+      const gdp = cpQty(cl, 'P2131', { Q4917: 1e-9 });
+      if (gdp) got.gdp_billion_usd = Math.round(gdp * 10) / 10;
+      const gdpc = cpQty(cl, 'P2132', { Q4917: 1 });
+      if (gdpc) got.gdp_per_capita_usd = Math.round(gdpc);
+      const nick = cl.P1449 && cl.P1449.find(c => c.mainsnak && c.mainsnak.datavalue && c.mainsnak.datavalue.value.language === 'en');
+      if (nick) got.nickname = nick.mainsnak.datavalue.value.text;
+      const tz = cpItemIds(cl, 'P421'), lang = cpItemIds(ccl, 'P37').concat(cpItemIds(cl, 'P37')), cur = cpItemIds(ccl, 'P38');
+      const lab = await cpLabels(tz.slice(0, 2).concat(lang.slice(0, 4), cur.slice(0, 1)));
+      if (tz.length) got.timezone = tz.slice(0, 2).map(i => lab[i]).filter(Boolean).join(' / ');
+      if (lang.length) got.languages = [...new Set(lang.slice(0, 4).map(i => lab[i]).filter(Boolean))].join(', ');
+      if (cur.length) got.currency = lab[cur[0]];
+    }
+
+    // ── Wikipedia sections: history, climate, transport, food, tourism, economy
+    const want = {
+      history: /^history$|^history of|^early history|^origins?$/i, climate: /^climate|^geography and climate/i,
+      transport: /^transport(ation)?$|^transport and|^public transport/i, food: /^(cuisine|food|food and drink|gastronomy|dining)/i,
+      tourism: /^tourism|^tourist/i, economy: /^economy/i
+    };
+    const txt = {};
+    await Promise.all(Object.keys(want).map(async k => {
+      const s = cpFindSection(secs, want[k]);
+      if (!s) return;
+      try {
+        let t = await cpSectionText(title, s.index);
+        if (t.length < 250) { const next = secs.find(x => Number(x.index) === Number(s.index) + 1 && Number(x.level) > Number(s.level)); if (next) t = (t + '\n\n' + await cpSectionText(title, next.index)).trim(); }
+        if (t) txt[k] = t;
+      } catch (e) {}
+    }));
+    if (txt.history) {
+      got.history = cpTrim(txt.history, 1200);
+      if (got.founded_year == null) { const m = txt.history.match(/\b(?:founded|established|settled|incorporated|founding)\b[^.]{0,80}?\b(1[0-9]{3}|[5-9][0-9]{2})\b/i); if (m) got.founded_year = parseInt(m[1], 10); }
+    }
+    if (txt.climate) {
+      const k = txt.climate.match(/\b((?:[A-Za-z-]+ ){1,3}climate)\b(?: \(([A-E][a-z]{1,2})\))?/g) || [];
+      const good = k.map(x => x.trim()).find(x => !/^(the|a|its|their|this|and|an|of|its) climate/i.test(x) && !/^(In|The) /.test(x));
+      got.climate = good ? good.replace(/^(a|an|the)\s+/i, '').replace(/^./, c => c.toUpperCase()) : cpTrim(txt.climate, 200);
+    }
+    if (txt.transport) {
+      got.public_transport = cpTrim(txt.transport, 700);
+      const names = [...new Set((txt.transport.match(/[A-Z][A-Za-z.'’-]+(?: [A-Z][A-Za-z.'’-]+){0,3} (?:International |Domestic |Regional )?Airport/g) || []))];
+      if (names.length) { got.main_airport = names[0]; got.airports = names.length; }
+    }
+    if (txt.food) got.cuisine = cpTrim(txt.food, 700);
+    const money = [txt.tourism, txt.economy].filter(Boolean).join('\n');
+    const tm = money.match(/(\d+(?:\.\d+)?)\s*million\s+(?:international\s+|domestic\s+|overnight\s+|annual\s+)?(?:visitors|tourists|travell?ers)/i);
+    if (tm) got.tourists_millions = parseFloat(tm[1]);
+    if (got.gdp_billion_usd == null && txt.economy) {
+      const g = txt.economy.match(/GDP[^.]{0,100}?(?:US\$|USD|\$)\s?(\d+(?:\.\d+)?)\s*(billion|trillion)/i);
+      if (g) got.gdp_billion_usd = parseFloat(g[1]) * (/trillion/i.test(g[2]) ? 1000 : 1);
+    }
+    cpState.wikiTitle = title;
+  } catch (e) {
+    btn.disabled = false; btn.textContent = '✨ Fill from Wikipedia';
+    msg.style.color = '#c0392b'; msg.textContent = 'Could not read Wikipedia: ' + e.message;
+    return;
+  }
+
+  // fill only the empty inputs, so nothing you typed is overwritten
+  const labels = Object.fromEntries(CP_SECTIONS.flatMap(s => s.fields).map(f => [f.k, f.l]));
+  const filled = [], kept = [];
+  Object.keys(got).forEach(k => {
+    const el = document.getElementById('cp-' + k);
+    if (!el || got[k] == null || got[k] === '') return;
+    if (el.value.trim() !== '') { kept.push(labels[k] || k); return; }
+    el.value = got[k]; el.style.borderColor = '#22c55e'; el.style.background = '#f0fdf4';
+    filled.push(labels[k] || k);
+  });
+  const missing = Object.values(labels).filter(l => !filled.includes(l) && !kept.includes(l));
+  btn.disabled = false; btn.textContent = '✨ Fill from Wikipedia';
+  msg.style.color = filled.length ? '#16a34a' : 'var(--muted)';
+  msg.innerHTML = `<b>${filled.length} field${filled.length === 1 ? '' : 's'} filled</b> from “${walkEsc(cpState.wikiTitle)}” (green): ${walkEsc(filled.join(', ') || '—')}.`
+    + (kept.length ? `<br>Kept what you already had: ${walkEsc(kept.join(', '))}.` : '')
+    + (missing.length ? `<br><span style="color:var(--muted)">Not found on Wikipedia (fill by hand): ${walkEsc(missing.join(', '))}.</span>` : '')
+    + '<br><span style="color:var(--muted)">Review the green fields, then press Save. Text comes from Wikipedia (CC BY-SA); airport count and tourists are read from the article text — double-check them.</span>';
+}
+
+function openCityProfileForm() {
+  const p = cpState.profile || {}, city = cpState.city;
+  const field = (f, ph) => {
+    const v = cpHasVal(p[f.k]) ? walkEsc(p[f.k]) : '';
+    const label = `<label class="form-label">${f.l}${f.hint ? ` <span class="optional">(${f.hint})</span>` : ''}</label>`;
+    if (f.t === 'a') return `<div class="form-group">${label}<textarea class="form-input" id="cp-${f.k}" rows="3" style="resize:vertical">${v}</textarea></div>`;
+    return `<div class="form-group">${label}<input class="form-input" id="cp-${f.k}" ${f.t === 'n' ? 'type="number" step="any"' : ''} placeholder="${ph || f.ph || ''}" value="${v}"></div>`;
+  };
+  const sections = CP_SECTIONS.map(s => `<div class="form-section-title">${s.title}</div>` + s.fields.map(f => field(f)).join('')).join('')
+    + '<div class="form-section-title">📝 My visit</div>' + CP_VISIT_FIELDS.map(f => field(f)).join('');
+  showModal(`
+    <div class="modal-header"><div class="modal-title">✏️ ${walkEsc(city.name)} — city profile</div><button class="modal-close" onclick="closeModal()">×</button></div>
+    <div class="modal-body" style="max-height:70vh;overflow:auto;">
+      <div id="cp-form-error"></div>
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px;">
+        <button type="button" id="cp-wiki-btn" onclick="cpFillFromWikipedia()" style="padding:9px 16px;border-radius:9px;border:none;background:linear-gradient(135deg,#7c3aed,#2563eb);color:#fff;font-weight:700;font-size:13px;cursor:pointer;">✨ Fill from Wikipedia</button>
+        <span style="font-size:12px;color:var(--muted);">Fills only the empty fields — nothing you typed is overwritten.</span>
+      </div>
+      <div id="cp-wiki-msg" style="font-size:12.5px;line-height:1.55;margin-bottom:10px;"></div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">Leave empty whatever you don't know yet — only filled fields are shown on the page.</div>
+      ${sections}
+    </div>
+    <div class="modal-footer"><button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" id="cp-save-btn" onclick="submitCityProfile()">Save</button></div>`);
+}
+
+async function submitCityProfile() {
+  const city = cpState.city, err = document.getElementById('cp-form-error');
+  const row = { city_id: city.id, updated_at: new Date().toISOString() };
+  const all = CP_SECTIONS.flatMap(s => s.fields).concat(CP_VISIT_FIELDS);
+  for (const f of all) {
+    const el = document.getElementById('cp-' + f.k);
+    if (!el) continue;
+    const raw = el.value.trim();
+    if (f.t === 'n') {
+      if (raw === '') row[f.k] = null;
+      else { const n = parseFloat(raw); if (isNaN(n)) { err.innerHTML = `<div class="form-error">${f.l} must be a number.</div>`; return; } row[f.k] = n; }
+    } else row[f.k] = raw === '' ? null : raw;
+  }
+  ['blog_url', 'video_url', 'strava_url', 'photos_url'].forEach(k => { if (row[k]) row[k] = walkSafeUrl(row[k]); });
+  if (row.rating != null) row.rating = Math.max(1, Math.min(5, Math.round(row.rating)));
+  const btn = document.getElementById('cp-save-btn'); btn.disabled = true; btn.textContent = 'Saving…';
+  const { error } = await sb.from('city_profile').upsert(row, { onConflict: 'city_id' });
+  if (error) {
+    btn.disabled = false; btn.textContent = 'Save';
+    err.innerHTML = `<div class="form-error">${walkEsc(error.message)}${/city_profile/.test(error.message) ? ' — run city_profile_setup.sql in Supabase first.' : ''}</div>`;
+    return;
+  }
+  window._onModalClose = null;
+  closeModal();
+  render();
+}
+
 
 function showCityTab(tab) {
   ['halfmarathons','parkruns','landmarks','map'].forEach(t => {
@@ -5760,7 +6371,7 @@ async function render() {
 
     main.innerHTML = '<div style="text-align:center;padding:60px;color:var(--muted);">Loading...</div>';
 
-    const { data: cityFresh } = await sb.from('cities').select('id, name, country_id, state, population, cover_photo, description, latitude, longitude, wikipedia_url').eq('id', city.id).single();
+    const { data: cityFresh } = await sb.from('cities').select('*').eq('id', city.id).single();
     const cityData = cityFresh || city;
 
     // Auto-fetch missing city data from Wikipedia
@@ -5788,109 +6399,8 @@ async function render() {
         + '</div></div>';
     }
 
-    const allPhotoFields = ['cover_photo','photo_1','photo_2','photo_3','photo_4','photo_5'];
-    const allPhotoLabels = ['Cover','Photo 2','Photo 3','Photo 4','Photo 5','Photo 6'];
-    const gallerySlots = allPhotoFields.map((field, i) => {
-      const url = cityData[field];
-      const isCover = field === 'cover_photo';
-      const inner = url
-        ? '<img src="' + url + '" alt="' + allPhotoLabels[i] + '">'
-          + '<div class="slot-overlay admin-only">'
-          + (isCover ? '<span style="position:absolute;top:8px;left:8px;background:rgba(0,0,0,0.6);color:white;font-size:10px;padding:2px 8px;border-radius:4px;font-weight:700;">COVER</span>' : '')
-          + '<button class="slot-btn" onclick="event.stopPropagation();uploadCityPhoto(' + cityData.id + ',\'' + field + '\')">Change</button>'
-          + '<button class="slot-btn" style="color:#d03030;" onclick="event.stopPropagation();removeCityPhoto(' + cityData.id + ',\'' + field + '\')">Remove</button>'
-          + '</div>'
-        : '<div class="slot-empty"><span>📷</span><span>' + allPhotoLabels[i] + '</span></div>';
-      const clickHandler = isAdmin() ? 'onclick="uploadCityPhoto(' + cityData.id + ',\'' + field + '\')"' : '';
-      return '<div class="city-photo-slot' + (isAdmin() ? '' : ' viewer-photo-slot') + '" ' + clickHandler + '>'
-        + inner + '</div>';
-    }).join('');
-
-    const pop = cityData.population ? '👥 ' + cityData.population.toLocaleString() : '';
-
-    // Cover photo + wiki summary side by side
-    const coverHTML = cityData.cover_photo
-      ? '<div class="city-photo-slot' + (isAdmin() ? '' : ' viewer-photo-slot') + '" style="height:220px;width:340px;flex-shrink:0;border-radius:12px;overflow:hidden;" ' + (isAdmin() ? 'onclick="uploadCityPhoto(' + cityData.id + ',\'cover_photo\')"' : '') + '>'
-        + '<img src="' + cityData.cover_photo + '" style="width:100%;height:100%;object-fit:cover;">'
-        + '<div class="slot-overlay admin-only"><button class="slot-btn" onclick="event.stopPropagation();uploadCityPhoto(' + cityData.id + ',\'cover_photo\')">Change</button>'
-        + '<button class="slot-btn" style="color:#d03030;" onclick="event.stopPropagation();removeCityPhoto(' + cityData.id + ',\'cover_photo\')">Remove</button></div>'
-        + '</div>'
-      : '<div class="admin-only" style="width:340px;flex-shrink:0;"><div class="city-photo-slot" onclick="uploadCityPhoto(' + cityData.id + ',\'cover_photo\')" style="height:220px;border-radius:12px;overflow:hidden;"><div class="slot-empty"><span>📷</span><span>Add Cover Photo</span></div></div></div>';
-
-    const wikiUrl = cityData.wikipedia_url || '';
-    const wikiField = `<div style="flex:1;display:flex;flex-direction:column;justify-content:space-between;min-width:0;">
-      <div id="wiki-summary-area" style="flex:1;overflow:hidden;"></div>
-      <div class="admin-only" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
-        <textarea id="city-desc-input" rows="3"
-          placeholder="City description (shown instead of Wikipedia)..."
-          style="width:100%;padding:10px 14px;font-size:13px;border:1.5px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);outline:none;resize:vertical;"
-          onfocus="this.style.borderColor='var(--blue)'" onblur="this.style.borderColor='var(--border)'">${cityData.description || ''}</textarea>
-        <div style="display:flex;gap:8px;">
-          <input id="wiki-url-input" type="text" value="${wikiUrl}"
-            placeholder="Wikipedia URL (optional, shown as Read more link)"
-            style="flex:1;padding:10px 14px;font-size:13px;border:1.5px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);outline:none;"
-            onfocus="this.style.borderColor='var(--blue)'" onblur="this.style.borderColor='var(--border)'">
-          <button onclick="saveCityDescription(${cityData.id})" style="padding:10px 16px;font-size:13px;font-weight:600;border:none;border-radius:8px;background:var(--blue);color:#fff;cursor:pointer;white-space:nowrap;">Save</button>
-        </div>
-      </div>
-    </div>`;
-
-    main.innerHTML = '<div class="back-btn" onclick="go(\'country\',' + state.country + ')">‹ Back to ' + country.name + '</div>'
-      + '<div class="city-info-block">'
-      + '<div class="city-info-name">' + cityData.name + '</div>'
-      + '<div class="city-info-meta">'
-      + '<span>' + country.flag_emoji + ' ' + country.name + '</span>'
-      + (cityData.state ? '<span style="color:var(--border);">›</span><span>' + cityData.state + '</span>' : '')
-      + '<span style="color:var(--border);">›</span><span style="color:var(--muted);">' + cityData.name + '</span>'
-      + (pop ? '<span style="color:var(--border);">·</span><span>' + pop + '</span>' : '')
-      + '</div>'
-      + '</div>'
-      + '<div style="display:flex;gap:20px;align-items:flex-start;margin-bottom:16px;">'
-      + coverHTML
-      + wikiField
-      + '</div>'
-      + '<div class="city-quick-stats">'
-      + qsBox('🏅', cs.hm, cs.hmTotal, 'Half Marathons', 'var(--run)')
-      + qsBox('🏃', cs.pk, cs.pkTotal, 'Parkruns', 'var(--parkrun)')
-      + '<div class="city-qs-box" id="landmarks-qs-box" onclick="showCityTab(\'landmarks\')" style="cursor:pointer;">'
-      + '<div class="city-qs-icon">🏛️</div>'
-      + '<div class="city-qs-val"><span class="done" style="color:var(--blue);" id="landmark-count">—</span></div>'
-      + '<div class="city-qs-label">Landmarks</div>'
-      + '<div class="city-progress-bar"><div class="city-progress-fill" id="landmark-bar" style="width:0%;background:var(--blue);"></div></div>'
-      + '</div>'
-      + '</div>'
-      + '<div class="city-section-tabs">'
-      + '<div class="city-tab active" id="tab-halfmarathons" onclick="showCityTab(\'halfmarathons\')">🏅 Half Marathons</div>'
-      + '<div class="city-tab" id="tab-parkruns" onclick="showCityTab(\'parkruns\')">🏃 Parkruns</div>'
-      + '<div class="city-tab" id="tab-landmarks" onclick="showCityTab(\'landmarks\')">🏛️ Landmarks</div>'
-      + '<div class="city-tab" id="tab-map" onclick="showCityTab(\'map\')">🗺️ Map</div>'
-      + '</div>'
-      + '<div id="city-tab-content"></div>';
-
     window._cityTabData = { city: cityData, country, cs, activities };
-
-    // Load Wikipedia summary if URL exists
-    // Show description from DB first, fallback to Wikipedia
-    const wikiArea = document.getElementById('wiki-summary-area');
-    if (cityData.description) {
-      if (wikiArea) wikiArea.innerHTML = `
-        <div style="font-size:14px;line-height:1.7;color:var(--text);margin-bottom:10px;text-align:justify;">${cityData.description}</div>
-        ${wikiUrl ? `<a href="${wikiUrl}" target="_blank" style="font-size:12px;color:var(--blue);text-decoration:none;font-weight:600;">📖 Read more on Wikipedia ↗</a>` : ''}`;
-    } else if (wikiUrl) {
-      loadWikiSummary(wikiUrl);
-    }
-
-    // Load landmark count immediately
-    sb.from('landmarks').select('id, visited').eq('city_id', cityData.id).then(({ data: lms }) => {
-      const total = lms?.length || 0;
-      const visited = lms?.filter(l => l.visited).length || 0;
-      const el = document.getElementById('landmark-count');
-      if (el) el.textContent = total > 0 ? visited + '/' + total : total;
-      const bar = document.getElementById('landmark-bar');
-      if (bar) bar.style.width = (total > 0 ? (visited/total*100) : 0) + '%';
-    });
-
-    showCityTab('halfmarathons');
+    await cpRenderPage(main, cityData, country);
     return;
   }
 
@@ -6357,6 +6867,7 @@ async function loadParkrunResults(locationId) {
 // ════════════════════════════════════════
 function closeModal() {
   document.getElementById('modal-root').innerHTML = '';
+  if (typeof window._onModalClose === 'function') { try { window._onModalClose(); } catch (e) { console.warn(e); } }
 }
 
 function showModal(html) {
