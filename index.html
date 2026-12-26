@@ -483,7 +483,7 @@
     gap: 16px;
   }
 
-  /* ── CATEGORY (Activities / Tourism) ── */
+  /* ── CATEGORY ── */
   .category-grid {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
@@ -1196,62 +1196,6 @@
     transition: width 0.6s ease;
   }
 
-  /* Tourism table */
-  .tourism-section { margin-bottom: 32px; }
-  .tourism-section-header {
-    display: flex; align-items: center; gap: 10px;
-    margin-bottom: 14px;
-    padding-bottom: 8px;
-    border-bottom: 2px solid var(--border);
-  }
-  .tourism-section-icon { font-size: 20px; }
-  .tourism-section-title {
-    font-family: 'Barlow Condensed', sans-serif;
-    font-size: 18px; font-weight: 700; color: var(--text);
-  }
-  .tourism-section-count {
-    font-size: 12px; color: var(--muted);
-    background: var(--bg); padding: 2px 8px;
-    border-radius: 99px; border: 1px solid var(--border);
-  }
-  .tourism-cards {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 10px;
-  }
-  .tourism-card {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 13px 15px;
-    box-shadow: var(--shadow);
-    transition: border-color 0.15s;
-    position: relative;
-    height: 90px;
-    overflow: hidden;
-    box-sizing: border-box;
-  }
-  .tourism-card:hover { border-color: var(--blue); }
-  .tourism-card.not-visited { opacity: 0.45; }
-  .t-name { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 3px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-  .t-note { font-size: 11px; color: var(--muted); font-style: italic; margin-bottom: 5px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .t-stars { color: #f59e0b; font-size: 12px; }
-  .t-no-rating { font-size: 11px; color: var(--border); }
-  .t-card-actions { position: absolute; top: 6px; right: 6px; display: flex; gap: 2px; opacity: 0; transition: opacity 0.15s; }
-  .tourism-card:hover .t-card-actions { opacity: 1; }
-  .t-cuisine-tag {
-    display: inline-block; font-size: 10px; color: var(--muted);
-    background: var(--bg); padding: 1px 6px; border-radius: 4px; margin-left: 4px;
-  }
-  .add-tourism-btn {
-    display: flex; align-items: center; gap: 6px;
-    padding: 7px 14px; font-size: 13px; font-weight: 600;
-    background: var(--card); color: var(--blue);
-    border: 1.5px dashed var(--blue); border-radius: 8px;
-    cursor: pointer; margin-top: 10px;
-    transition: all 0.15s;
-  }
-  .add-tourism-btn:hover { background: var(--blue-pale); }
   .city-section-tabs {
     display: flex; gap: 8px; margin-bottom: 24px; flex-wrap: wrap;
   }
@@ -1783,24 +1727,23 @@ let regionsCache = null;
 let countriesCache = null;
 let citiesCache = {};
 let activitiesCache = {};
-let tourismCache = {};
 let parkrunLocationsCache = {};
 
 // ── STATS ──
 let statsLoaded = false;
 let statsLoadingPromise = null;
 let cityStats = {};
-// A city counts as visited if the manual `visited` flag is set OR it has a completed half marathon, parkrun or visited tourism entry
+// A city counts as visited if the manual `visited` flag is set OR it has any finished activity (marathon, half marathon, parkrun or walk)
 function isCityVisited(city) {
   const cs = cityStats[city.id];
-  return !!(city.visited || (cs && (cs.visited || cs.hm > 0 || cs.pk > 0 || cs.tourism > 0 || cs.mar > 0 || cs.walk > 0)));
+  return !!(city.visited || (cs && (cs.visited || cs.hm > 0 || cs.pk > 0 || cs.mar > 0 || cs.walk > 0)));
 }
 let countryStats = {};
 let regionStats = {};
-// A country counts as visited if flagged, or any of its cities is visited (flag, half marathon, parkrun or tourism)
+// A country counts as visited if flagged, or any of its cities is visited
 function isCountryVisited(c) {
   const cs = countryStats[c.id];
-  return !!(c.visited || (cs && (cs.citiesVisited > 0 || cs.hm > 0 || cs.pk > 0 || cs.tourism > 0 || cs.mar > 0 || cs.walk > 0)));
+  return !!(c.visited || (cs && (cs.citiesVisited > 0 || cs.hm > 0 || cs.pk > 0 || cs.mar > 0 || cs.walk > 0)));
 }
 
 async function loadRegionsAndCountries() {
@@ -1839,14 +1782,6 @@ async function loadActivities(cityId) {
   return activitiesCache[cityId];
 }
 
-async function loadTourism(cityId) {
-  if (tourismCache[cityId]) return tourismCache[cityId];
-  const { data, error } = await sb.from('tourism_entries').select('*').eq('city_id', cityId).order('name');
-  if (error) console.error('tourism error', error);
-  tourismCache[cityId] = data || [];
-  return tourismCache[cityId];
-}
-
 async function loadAllStats() {
   if (statsLoaded) return;
   if (statsLoadingPromise) return statsLoadingPromise;
@@ -1858,21 +1793,18 @@ async function loadAllStats() {
       { data: allCities },
       { data: allHM },
       { data: allLocations },
-      { data: allResults },
-      { data: allTourism }
+      { data: allResults }
     ] = await Promise.all([
       sb.from('cities').select('id, name, country_id, state, population, cover_photo, description, latitude, longitude, visited'),
       sb.from('half_marathon_races').select('id, city_id'),
       sb.from('parkrun_locations').select('id, city_id'),
-      sb.from('parkrun_results').select('location_id'),
-      sb.from('tourism_entries').select('city_id, visit_date')
+      sb.from('parkrun_results').select('location_id')
     ]);
 
     const cities    = allCities    || [];
     const hmRaces   = allHM        || [];
     const locations = allLocations || [];
     const results   = allResults   || [];
-    const tourismRows = allTourism || [];
 
     const { data: allHMResults } = await sb.from('half_marathon_results').select('race_id');
     const hmDoneRaceIds = new Set((allHMResults || []).map(r => r.race_id));
@@ -1910,21 +1842,12 @@ async function loadAllStats() {
       if (hmDoneRaceIds.has(r.id)) hmDonePerCity[r.city_id] = (hmDonePerCity[r.city_id] || 0) + 1;
     });
 
-    const tourismPerCity = {};      // all entries (total)
-    const tourismDonePerCity = {};  // entries with visit_date (done)
-    tourismRows.forEach(r => {
-      tourismPerCity[r.city_id] = (tourismPerCity[r.city_id] || 0) + 1;
-    });
-
     cities.forEach(c => {
-      const tDone = (tourismRows || []).filter(r => r.city_id === c.id && r.visit_date).length;
       cityStats[c.id] = {
         hm: hmDonePerCity[c.id] || 0,
         hmTotal: hmPerCity[c.id] || 0,
         pk: pkDonePerCity[c.id] || 0,
         pkTotal: pkLocPerCity[c.id] || 0,
-        tourism: tDone,
-        tourismTotal: tourismPerCity[c.id] || 0,
         mar: marDonePerCity[c.id] || 0, marTotal: marPerCity[c.id] || 0,
         walk: walkDonePerCity[c.id] || 0, walkTotal: walkPerCity[c.id] || 0,
         visited: !!c.visited
@@ -1933,35 +1856,32 @@ async function loadAllStats() {
 
     cities.forEach(c => {
       const cid = c.country_id;
-      if (!countryStats[cid]) countryStats[cid] = { hm:0, hmTotal:0, pk:0, pkTotal:0, cities:0, citiesVisited:0, tourism:0, tourismTotal:0, mar:0, marTotal:0, walk:0, walkTotal:0 };
+      if (!countryStats[cid]) countryStats[cid] = { hm:0, hmTotal:0, pk:0, pkTotal:0, cities:0, citiesVisited:0, mar:0, marTotal:0, walk:0, walkTotal:0 };
       const cs = cityStats[c.id];
-      const cityVisited = cs.visited || cs.hm > 0 || cs.pk > 0 || cs.tourism > 0 || cs.mar > 0 || cs.walk > 0;
+      const cityVisited = cs.visited || cs.hm > 0 || cs.pk > 0 || cs.mar > 0 || cs.walk > 0;
       if (cityVisited) countryStats[cid].citiesVisited += 1;
       countryStats[cid].cities   += 1;
       countryStats[cid].hm       += cs.hm;
       countryStats[cid].hmTotal  += cs.hmTotal;
       countryStats[cid].pk       += cs.pk;
       countryStats[cid].pkTotal  += cs.pkTotal;
-      countryStats[cid].tourism      += cs.tourism;
       countryStats[cid].mar          += cs.mar;
       countryStats[cid].marTotal     += cs.marTotal;
       countryStats[cid].walk         += cs.walk;
       countryStats[cid].walkTotal    += cs.walkTotal;
-      countryStats[cid].tourismTotal += (cs.tourismTotal || 0);
     });
 
     if (countriesCache) {
       countriesCache.forEach(country => {
         const rid = country.region;
-        if (!regionStats[rid]) regionStats[rid] = { hm:0, hmTotal:0, pk:0, pkTotal:0, cities:0, citiesVisited:0, tourism:0 };
-        const cs = countryStats[country.id] || { hm:0, hmTotal:0, pk:0, pkTotal:0, cities:0, citiesVisited:0, tourism:0 };
+        if (!regionStats[rid]) regionStats[rid] = { hm:0, hmTotal:0, pk:0, pkTotal:0, cities:0, citiesVisited:0 };
+        const cs = countryStats[country.id] || { hm:0, hmTotal:0, pk:0, pkTotal:0, cities:0, citiesVisited:0 };
         regionStats[rid].hm           += cs.hm;
         regionStats[rid].hmTotal      += cs.hmTotal;
         regionStats[rid].pk           += cs.pk;
         regionStats[rid].pkTotal      += cs.pkTotal;
         regionStats[rid].cities       += cs.cities;
         regionStats[rid].citiesVisited+= cs.citiesVisited;
-        regionStats[rid].tourism      += cs.tourism;
       });
     }
 
@@ -1980,36 +1900,6 @@ function calcPct(totalId, posId, pctId) {
   if (total > 0 && pos > 0) el.value = ((pos / total) * 100).toFixed(2);
   else el.value = '';
 }
-
-
-const tourismMeta = {
-  hotels:         { icon: "🏨", name: "Hotels" },
-  beaches:        { icon: "🏖️", name: "Beaches" },
-  parks:          { icon: "🌳", name: "Parks" },
-  aquatic_centers:{ icon: "🏊", name: "Aquatic Centers" },
-  markets:        { icon: "🧺", name: "Markets" },
-  libraries:      { icon: "📚", name: "Libraries" },
-  restaurants:    { icon: "🍽️", name: "Restaurants" },
-  museums:        { icon: "🏛️", name: "Museums" },
-  shoppings:      { icon: "🛍️", name: "Shoppings" },
-  entertainment:  { icon: "🎭", name: "Entertainment" },
-  mountains:      { icon: "⛰️", name: "Mountains" },
-  cafes:          { icon: "☕", name: "Cafes" },
-  landmarks:      { icon: "🗿", name: "Landmarks" },
-  religious_sites:{ icon: "⛪", name: "Religious Sites" },
-  viewpoints:     { icon: "🌅", name: "Viewpoints" },
-  wildlife_parks: { icon: "🦘", name: "Wildlife Parks" },
-  amusement_parks:{ icon: "🎢", name: "Amusement Parks" },
-  pubs:           { icon: "🍺", name: "Pubs" },
-  breweries:      { icon: "🍻", name: "Breweries" },
-  other:          { icon: "✈️", name: "Other" }
-};
-
-const cuisineTypes = [
-  'Australian','Brazilian','Chinese','French','Greek','Indian','Israeli',
-  'Italian','Japanese','Korean','Lebanese','Mexican','Seafood',
-  'Spanish','Thai','Turkish','Vietnamese','Burger','Pizza','Other'
-];
 
 
 // ════════════════════════════════════════
@@ -2352,45 +2242,8 @@ async function renderCityMap(city) {
   }
 }
 
-async function renderCityExpeditionsTab(city) {
-  const container = document.getElementById('city-tab-content');
-  container.innerHTML = '<div style="padding:20px;text-align:center;color:var(--muted);">Loading...</div>';
-
-  // Find all expeditions that include this city
-  const { data: expCities } = await sb.from('expedition_cities')
-    .select('expedition_id').eq('city_id', city.id);
-  const expIds = [...new Set((expCities || []).map(e => e.expedition_id))];
-
-  if (!expIds.length) {
-    container.innerHTML = '<div class="empty-state"><div class="es-icon">🧭</div><div class="es-text">This city is not part of any expedition yet.</div></div>';
-    return;
-  }
-
-  const { data: expeditions } = await sb.from('expeditions')
-    .select('*').in('id', expIds).order('created_at', { ascending: false });
-
-  container.innerHTML = `
-    <div style="display:flex;flex-direction:column;gap:10px;margin-top:8px;">
-      ${(expeditions || []).map(exp => {
-        const meta = EXPEDITION_STATUS[exp.status] || EXPEDITION_STATUS.idea;
-        return `<div onclick="go('expedition',${exp.id})"
-          style="background:var(--card);border:1.5px solid var(--border);border-left:4px solid ${meta.color};
-          border-radius:12px;padding:16px;cursor:pointer;transition:all 0.15s;"
-          onmouseover="this.style.borderColor='${meta.color}'"
-          onmouseout="this.style.borderColor='var(--border)';this.style.borderLeftColor='${meta.color}'">
-          <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
-            <span style="background:${meta.color};color:#fff;padding:2px 8px;border-radius:99px;font-size:10px;font-weight:700;">${meta.icon} ${meta.label}</span>
-            ${exp.estimated_start ? `<span style="font-size:11px;color:var(--muted);">📅 ${exp.estimated_start}${exp.estimated_end ? ' → ' + exp.estimated_end : ''}</span>` : ''}
-          </div>
-          <div style="font-family:'Barlow Condensed',sans-serif;font-size:18px;font-weight:700;color:var(--text);">${exp.name}</div>
-          ${exp.description ? `<div style="font-size:12px;color:var(--muted);margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${exp.description}</div>` : ''}
-        </div>`;
-      }).join('')}
-    </div>`;
-}
-
 function showCityTab(tab) {
-  ['halfmarathons','parkruns','landmarks','map','expeditions'].forEach(t => {
+  ['halfmarathons','parkruns','landmarks','map'].forEach(t => {
     const el = document.getElementById('tab-' + t);
     if (el) el.classList.toggle('active', t === tab);
   });
@@ -2430,152 +2283,12 @@ function showCityTab(tab) {
     return;
   }
 
-  if (tab === 'expeditions') {
-    renderCityExpeditionsTab(city);
-    return;
-  }
 }
 
 function starsHTML(rating) {
   if (!rating) return '—';
   const n = Math.round(parseFloat(rating));
   return '⭐'.repeat(n) + '☆'.repeat(Math.max(0, 5-n));
-}
-
-function renderTourismTab(city, tourism) {
-  const container = document.getElementById('city-tab-content');
-  if (!container) return;
-
-  let html = `<div class="action-btn-row admin-only" style="margin-bottom:20px;">
-    <button class="action-btn" onclick="openTourismForm(${city.id})">+ Add Place</button>
-  </div>`;
-
-  const hasTourism = Object.entries(tourismMeta).some(([key]) => tourism.filter(t => t.category === key).length > 0);
-
-  if (!hasTourism) {
-    html += `<div class="empty-state"><div class="es-icon">🧭</div><div class="es-text">No places logged yet for ${city.name}.<br>Click "+ Add Place" to start!</div></div>`;
-    container.innerHTML = html;
-    return;
-  }
-
-  Object.entries(tourismMeta).forEach(([key, meta]) => {
-    const entries = tourism.filter(t => t.category === key);
-    if (entries.length === 0) return;
-    const visited = entries.filter(t => t.visit_date).length;
-    const isRestaurant = key === 'restaurants';
-
-    const cards = entries.map(e => {
-      const isVisited = !!e.visit_date;
-      const cuisineTag = isRestaurant && e.cuisine ? `<span class="t-cuisine-tag">${e.cuisine}</span>` : '';
-      const ratingHTML = e.rating
-        ? `<div class="t-stars">${'⭐'.repeat(Math.round(e.rating))}${'☆'.repeat(Math.max(0,5-Math.round(e.rating)))}</div>`
-        : `<div class="t-no-rating">no rating</div>`;
-      return `
-        <div class="tourism-card${isVisited ? '' : ' not-visited'}">
-          <div class="t-card-actions admin-only">
-            <button onclick="openTourismEditForm(${e.id}, ${city.id})" style="background:none;border:none;cursor:pointer;color:var(--muted);font-size:13px;padding:2px;">✏️</button>
-            <button onclick="deleteTourismEntry(${e.id}, ${city.id})" style="background:none;border:none;cursor:pointer;color:#d03030;font-size:13px;padding:2px;">🗑</button>
-          </div>
-          <div class="t-name">${e.name}${cuisineTag}</div>
-          ${e.notes ? `<div class="t-note">${e.notes}</div>` : '<div style="margin-bottom:6px;"></div>'}
-          ${ratingHTML}
-        </div>`;
-    }).join('');
-
-    html += `<div class="tourism-section">
-      <div class="tourism-section-header">
-        <span class="tourism-section-icon">${meta.icon}</span>
-        <span class="tourism-section-title">${meta.name}</span>
-        <span class="tourism-section-count">${visited}/${entries.length} visited</span>
-      </div>
-      <div class="tourism-cards">${cards}</div>
-    </div>`;
-  });
-
-  container.innerHTML = html;
-}
-
-// ════════════════════════════════════════
-// TOURISM FORM — ADD / EDIT
-// ════════════════════════════════════════
-function openTourismForm(cityId, prefillCat) {
-  const catOptions = Object.entries(tourismMeta).map(([key, meta]) =>
-    `<option value="${key}" ${prefillCat===key?'selected':''}>${meta.icon} ${meta.name}</option>`
-  ).join('');
-  const cuisineOptions = cuisineTypes.map(c => `<option value="${c}">${c}</option>`).join('');
-
-  showModal(`
-    <div class="modal-header">
-      <div class="modal-title">🧭 Add Place</div>
-      <button class="modal-close" onclick="closeModal()">×</button>
-    </div>
-    <div class="modal-body">
-      <div id="tourism-form-error"></div>
-      <div class="form-row">
-        <div class="form-group">
-          <label class="form-label">Category</label>
-          <select class="form-input" id="t-category" onchange="toggleCuisineField()">${catOptions}</select>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Status</label>
-          <select class="form-input" id="t-status">
-            <option value="pending">○ Not visited yet</option>
-            <option value="visited">✓ Already visited</option>
-          </select>
-        </div>
-      </div>
-      <div class="form-group">
-        <label class="form-label">Name</label>
-        <input class="form-input" id="t-name" placeholder="e.g. South Bank Parklands" autofocus>
-      </div>
-      <div class="form-group" id="cuisine-field" style="display:none;">
-        <label class="form-label">Cuisine Type</label>
-        <select class="form-input" id="t-cuisine">
-          <option value="">— Select cuisine —</option>
-          ${cuisineOptions}
-        </select>
-      </div>
-      <div class="form-group">
-        <label class="form-label">Rating <span class="optional">(1–5 ⭐)</span></label>
-        <select class="form-input" id="t-rating">
-          <option value="">—</option>
-          <option value="1">⭐</option>
-          <option value="2">⭐⭐</option>
-          <option value="3">⭐⭐⭐</option>
-          <option value="4">⭐⭐⭐⭐</option>
-          <option value="5">⭐⭐⭐⭐⭐</option>
-        </select>
-      </div>
-      <div class="form-group">
-        <label class="form-label">Notes <span class="optional">(optional)</span></label>
-        <input class="form-input" id="t-notes" placeholder="Your thoughts...">
-      </div>
-    </div>
-    <div class="modal-footer">
-      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
-      <button class="btn-primary" id="tourism-save-btn" onclick="submitTourismForm(${cityId})">Save Place</button>
-    </div>
-  `);
-
-  toggleCuisineField();
-}
-
-function toggleCuisineField() {
-  const cat = document.getElementById('t-category');
-  const field = document.getElementById('cuisine-field');
-  if (cat && field) field.style.display = cat.value === 'restaurants' ? 'block' : 'none';
-}
-
-async function fetchWikiLink(name, cityName) {
-  try {
-    const q = encodeURIComponent(name + ' ' + cityName);
-    const r = await fetch('https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=' + q + '&srlimit=1&format=json&origin=*');
-    const d = await r.json();
-    if (d.query.search.length > 0) {
-      return 'https://en.wikipedia.org/wiki/' + encodeURIComponent(d.query.search[0].title);
-    }
-  } catch(e) {}
-  return null;
 }
 
 let _backfillRunning = false;
@@ -2707,147 +2420,6 @@ const STATE_CAPITALS = {
   'GO':  { name: 'Goiânia',         lat: -16.6869, lng: -49.2648 },
   'DF':  { name: 'Brasília',        lat: -15.7801, lng: -47.9292 },
 };
-
-async function submitTourismForm(cityId) {
-  const name = document.getElementById('t-name').value.trim();
-  const category = document.getElementById('t-category').value;
-  const status = document.getElementById('t-status').value;
-  const rating = document.getElementById('t-rating').value || null;
-  const notes = document.getElementById('t-notes').value.trim() || null;
-  const cuisine = category === 'restaurants' ? (document.getElementById('t-cuisine')?.value || null) : null;
-  const errorEl = document.getElementById('tourism-form-error');
-  const btn = document.getElementById('tourism-save-btn');
-
-  if (!name) { errorEl.innerHTML = '<div class="form-error">Name is required.</div>'; return; }
-
-  btn.disabled = true; btn.textContent = 'Saving...';
-
-  // Fetch Wikipedia link automatically
-  const { data: cityRow } = await sb.from('cities').select('name').eq('id', cityId).single();
-  const link = await fetchWikiLink(name, cityRow?.name || '');
-
-  const { error } = await sb.from('tourism_entries').insert({
-    city_id: cityId, name, category,
-    visit_date: status === 'visited' ? new Date().toISOString().split('T')[0] : null,
-    rating, notes, link, cuisine
-  });
-
-  if (error) {
-    errorEl.innerHTML = '<div class="form-error">Error: ' + error.message + '</div>';
-    btn.disabled = false; btn.textContent = 'Save Place'; return;
-  }
-
-  delete tourismCache[cityId];
-  statsLoaded = false;
-  closeModal();
-  // Refresh the tourism tab
-  const freshTourism = await loadTourism(cityId);
-  if (window._cityTabData) window._cityTabData.tourism = freshTourism;
-  renderTourismTab({ id: cityId, name: window._cityTabData?.city?.name || '' }, freshTourism);
-  loadHeaderStats();
-}
-
-async function openTourismEditForm(entryId, cityId) {
-  const { data: e } = await sb.from('tourism_entries').select('*').eq('id', entryId).single();
-  if (!e) return;
-
-  const catOptions = Object.entries(tourismMeta).map(([key, meta]) =>
-    `<option value="${key}" ${e.category===key?'selected':''}>${meta.icon} ${meta.name}</option>`
-  ).join('');
-
-  showModal(`
-    <div class="modal-header">
-      <div class="modal-title">✏️ Edit Place</div>
-      <button class="modal-close" onclick="closeModal()">×</button>
-    </div>
-    <div class="modal-body">
-      <div id="tourism-edit-error"></div>
-      <div class="form-row">
-        <div class="form-group">
-          <label class="form-label">Category</label>
-          <select class="form-input" id="te-category" onchange="document.getElementById('te-cuisine-field').style.display=this.value==='restaurants'?'block':'none'">${catOptions}</select>
-        </div>
-      </div>
-      <div class="form-group">
-        <label class="form-label">Name</label>
-        <input class="form-input" id="te-name" value="${e.name}">
-      </div>
-      <div class="form-group" id="te-cuisine-field" style="display:${e.category==='restaurants'?'block':'none'};">
-        <label class="form-label">Cuisine Type</label>
-        <select class="form-input" id="te-cuisine">
-          <option value="">— Select cuisine —</option>
-          ${cuisineTypes.map(c => `<option value="${c}" ${e.cuisine===c?'selected':''}>${c}</option>`).join('')}
-        </select>
-      </div>
-      <div class="form-group">
-        <label class="form-label">Status</label>
-        <select class="form-input" id="te-status">
-          <option value="pending" ${!e.visit_date ? 'selected' : ''}>○ Not visited yet</option>
-          <option value="visited" ${e.visit_date ? 'selected' : ''}>✓ Already visited</option>
-        </select>
-      </div>
-      <div class="form-group">
-        <label class="form-label">Rating</label>
-        <select class="form-input" id="te-rating">
-          <option value="">—</option>
-          ${[1,2,3,4,5].map(n => `<option value="${n}" ${e.rating==n?'selected':''}>${'⭐'.repeat(n)}</option>`).join('')}
-        </select>
-      </div>
-      <div class="form-group">
-        <label class="form-label">Notes</label>
-        <input class="form-input" id="te-notes" value="${e.notes || ''}">
-      </div>
-    </div>
-    <div class="modal-footer">
-      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
-      <button class="btn-primary" id="tourism-edit-btn" onclick="submitTourismEditForm(${entryId}, ${cityId})">Save Changes</button>
-    </div>
-  `);
-}
-
-async function submitTourismEditForm(entryId, cityId) {
-  const name = document.getElementById('te-name').value.trim();
-  const errorEl = document.getElementById('tourism-edit-error');
-  const btn = document.getElementById('tourism-edit-btn');
-  if (!name) { errorEl.innerHTML = '<div class="form-error">Name is required.</div>'; return; }
-  btn.disabled = true; btn.textContent = 'Saving...';
-
-  const category = document.getElementById('te-category').value;
-  const { error } = await sb.from('tourism_entries').update({
-    name,
-    category,
-    cuisine: category === 'restaurants' ? (document.getElementById('te-cuisine').value || null) : null,
-    rating: document.getElementById('te-rating').value || null,
-    notes: document.getElementById('te-notes').value.trim() || null,
-    visit_date: document.getElementById('te-status').value === 'visited'
-      ? (new Date().toISOString().split('T')[0])
-      : null,
-  }).eq('id', entryId);
-
-  if (error) {
-    errorEl.innerHTML = '<div class="form-error">Error: ' + error.message + '</div>';
-    btn.disabled = false; btn.textContent = 'Save Changes'; return;
-  }
-
-  delete tourismCache[cityId];
-  statsLoaded = false;
-  closeModal();
-  const freshTourism = await loadTourism(cityId);
-  if (window._cityTabData) window._cityTabData.tourism = freshTourism;
-  renderTourismTab({ id: cityId }, freshTourism);
-}
-
-async function deleteTourismEntry(entryId, cityId) {
-  if (!confirm('Delete this place?')) return;
-  await sb.from('tourism_entries').delete().eq('id', entryId);
-  delete tourismCache[cityId];
-  statsLoaded = false;
-  const freshTourism = await loadTourism(cityId);
-  if (window._cityTabData) window._cityTabData.tourism = freshTourism;
-  renderTourismTab({ id: cityId }, freshTourism);
-  loadHeaderStats();
-}
-
 
 // ════════════════════════════════════════
 // ALL CITIES — global view
@@ -3318,7 +2890,7 @@ function loadWorldMap(containerId = 'world-map-container', opts = {}) {
   async function renderMap() {
     const visitedIds = new Set();
 
-    // Same rule as the header counter and country cards (flag, half marathon, parkrun, tourism)
+    // Same rule as the header counter and country cards (flag, marathon, half marathon, parkrun, walk)
     await loadRegionsAndCountries();
     await loadAllStats();
     // opts.countryIds: paint only these countries (used by the Marathons tab) instead of the general visited rule
@@ -4704,7 +4276,7 @@ function refreshParkrunsView() {
 
 // ═══════════════════════════════════════════════════════════
 // COUNTRIES and CITIES tabs (home page): All (Table / Cards) · Visited Map · Planned Map
-// "Visited" = any finished activity (marathon, half, parkrun, walk, tourism, manual flag).
+// "Visited" = any finished activity (marathon, half, parkrun, walk, manual flag).
 // "Planned" = not visited yet, but has something registered and still to do.
 // ═══════════════════════════════════════════════════════════
 const hubState = {
@@ -4717,8 +4289,7 @@ const HUB_ACTIVITIES = [
   { key: 'mar',     icon: '🏁', label: 'Marathons',      done: 'mar',     total: 'marTotal' },
   { key: 'hm',      icon: '🏅', label: 'Half Marathons', done: 'hm',      total: 'hmTotal' },
   { key: 'pk',      icon: '🏃', label: 'Parkruns',       done: 'pk',      total: 'pkTotal' },
-  { key: 'walk',    icon: '🚶', label: 'Walks',          done: 'walk',    total: 'walkTotal' },
-  { key: 'tourism', icon: '🎒', label: 'Tourism',        done: 'tourism', total: 'tourismTotal' }
+  { key: 'walk',    icon: '🚶', label: 'Walks',          done: 'walk',    total: 'walkTotal' }
 ];
 function hubPending(cs) {
   cs = cs || {};
@@ -4730,6 +4301,14 @@ function hubActCell(cs, a) {
   if (!t) return '<span style="color:var(--muted)">–</span>';
   const col = d > 0 ? (d === t ? 'var(--green)' : 'var(--text)') : '#8b5cf6';
   return '<b style="color:' + col + '">' + d + '</b><span style="color:var(--muted)">/' + t + '</span>';
+}
+// Country population is stored in millions
+function hubPopM(m) {
+  if (m == null || m === '' || isNaN(Number(m))) return '<span style="color:var(--muted)">–</span>';
+  m = Number(m);
+  if (m >= 100) return Math.round(m) + 'M';
+  if (m >= 1) return (Math.round(m * 10) / 10) + 'M';
+  return Math.max(1, Math.round(m * 1000)) + 'K';
 }
 function hubStatusTag(visited, pending) {
   if (visited) return '<span class="tag tag-travel">✓ Visited</span>';
@@ -4805,6 +4384,16 @@ function clearHubFilters(which) {
   if (which === 'countries') { renderCountryFilters(); applyCountryFilters(); } else { renderCityFilters(); applyCityFilters(); }
 }
 
+// Clicking a country on the Countries tab opens the Cities tab (table) filtered by that country
+function showCitiesOfCountry(countryId) {
+  const country = (countriesCache || []).find(c => c.id === countryId);
+  if (!country) return;
+  hubState.cities.filters = { continent: '', country: country.name, status: '', q: '' };
+  hubState.cities.view = 'table';
+  hubState.cities.sort = { key: null, dir: 'asc' };
+  setHomeTab(document.getElementById('home-tab-cities'), 'cities');
+}
+
 // ───────── COUNTRIES ─────────
 async function renderCountriesTab(content) {
   content.innerHTML = hubSubTabs('countries', [['all', '📋 All Countries'], ['visited', '🌍 Visited Map'], ['planned', '💜 Planned Map']]);
@@ -4858,13 +4447,13 @@ function renderCountryStrip() {
   const rows = hubCountryRows(), cur = hubState.countries.filters.continent;
   const chip = (name, emoji, vis, tot, active, color) => {
     const pct = tot ? Math.round(vis / tot * 100) : 0;
-    return `<div onclick="updateHubFilter('countries','continent',${active ? "''" : "'" + walkEsc(name).replace(/'/g, "\\'") + "'"})" style="cursor:pointer;min-width:132px;flex:1;background:var(--card);border:1.5px solid ${active ? 'var(--blue)' : 'var(--border)'};border-radius:12px;padding:9px 12px;">
+    return `<div onclick="updateHubFilter('countries','continent',${active ? "''" : "'" + walkEsc(name).replace(/'/g, "\\'") + "'"})" style="cursor:pointer;min-width:0;background:var(--card);border:1.5px solid ${active ? 'var(--blue)' : 'var(--border)'};border-radius:12px;padding:9px 12px;">
       <div style="font-size:12px;font-weight:700;white-space:nowrap;">${emoji} ${walkEsc(name)}</div>
       <div style="font-family:'Barlow Condensed',sans-serif;font-size:22px;font-weight:700;line-height:1.1;"><span style="color:var(--green)">${vis}</span><span style="color:var(--muted);font-size:15px"> / ${tot}</span></div>
       <div style="height:4px;background:var(--bg);border-radius:99px;margin-top:4px;overflow:hidden;"><div style="height:100%;width:${pct}%;background:${color || 'var(--green)'};"></div></div></div>`;
   };
   const regs = [...(regionsCache || [])].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
-  el.innerHTML = '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px;">'
+  el.innerHTML = '<div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-bottom:6px;">'
     + chip('World', '🌐', rows.filter(r => r.visited).length, rows.length, false, 'var(--blue)').replace(/onclick="[^"]*"/, 'onclick="clearHubFilters(\'countries\')"')
     + regs.map(g => { const rr = rows.filter(r => r.regionId === g.id); return chip(g.name, g.emoji || '', rr.filter(r => r.visited).length, rr.length, cur === g.name, g.color); }).join('')
     + '</div>';
@@ -4905,7 +4494,7 @@ function applyCountryFilters() {
   if (hubState.countries.view === 'cards') {
     const sorted = [...rows].sort((a, b) => (b.visited - a.visited) || (a.c.name || '').localeCompare(b.c.name || ''));
     el.innerHTML = '<div class="square-grid">' + sorted.map(({ c, cs, visited, pending }) => `
-      <div class="square-card" onclick="go('country',${c.id})" style="border-color:${visited ? 'var(--blue)' : 'var(--border)'};">
+      <div class="square-card" onclick="showCitiesOfCountry(${c.id})" style="border-color:${visited ? 'var(--blue)' : 'var(--border)'};">
         ${countryFlagImg(c.flag_emoji, c.name)}
         <div class="square-name" style="font-family:'Barlow Condensed',sans-serif;font-size:17px;font-weight:700;">${walkEsc(c.name)}</div>
         <div class="square-count" style="font-size:12px;color:var(--muted);margin-bottom:4px;">${walkEsc(c.capital || '')}</div>
@@ -4920,6 +4509,8 @@ function applyCountryFilters() {
     switch (key) {
       case 'name': return (r.c.name || '').toLowerCase();
       case 'continent': return r.continent ? r.continent.toLowerCase() : null;
+      case 'capital': return r.c.capital ? r.c.capital.toLowerCase() : null;
+      case 'pop': return r.c.population_millions != null ? Number(r.c.population_millions) : null;
       case 'status': return hubStatusRank(r.visited, r.pending);
       case 'cities': return (r.cs.citiesVisited || 0);
     }
@@ -4927,14 +4518,17 @@ function applyCountryFilters() {
     return a ? (r.cs[a.done] || 0) : null;
   };
   const sorted = hubSortRows(rows, 'countries', val, (a, b) => (b.visited - a.visited) || (b.pending > 0) - (a.pending > 0) || (a.c.name || '').localeCompare(b.c.name || ''));
-  const body = sorted.map(({ c, cs, visited, pending, continent }) => `<tr class="${visited ? 'hm-done' : 'hm-pending'}" style="cursor:pointer" onclick="go('country',${c.id})">
+  const body = sorted.map(({ c, cs, visited, pending, continent }) => `<tr class="${visited ? 'hm-done' : 'hm-pending'}" style="cursor:pointer" onclick="showCitiesOfCountry(${c.id})">
       <td style="text-align:left;white-space:nowrap;font-weight:700">${smallFlagImg(c.flag_emoji, c.name)}${walkEsc(c.name)}</td>
       <td style="text-align:left;white-space:nowrap">${walkEsc(continent || '–')}</td>
+      <td style="text-align:left;white-space:nowrap">${walkEsc(c.capital || '–')}</td>
+      <td>${hubPopM(c.population_millions)}</td>
       <td>${hubStatusTag(visited, pending)}</td>
       <td>${cs.cities > 0 ? `<b>${cs.citiesVisited || 0}</b><span style="color:var(--muted)">/${cs.cities}</span>` : '<span style="color:var(--muted)">–</span>'}</td>
       ${HUB_ACTIVITIES.map(a => `<td>${hubActCell(cs, a)}</td>`).join('')}</tr>`).join('');
   el.innerHTML = '<div class="hm-table-wrap"><table class="hm-table"><thead><tr>'
     + hubTh('countries', 'name', 'Country', 'hm-th-left') + hubTh('countries', 'continent', 'Continent', 'hm-th-left')
+    + hubTh('countries', 'capital', 'Capital', 'hm-th-left') + hubTh('countries', 'pop', 'Population', '', 'desc')
     + hubTh('countries', 'status', 'Status', '', 'desc') + hubTh('countries', 'cities', '🏙️ Cities', '', 'desc')
     + HUB_ACTIVITIES.map(a => hubTh('countries', a.key, a.icon + ' ' + a.label, '', 'desc')).join('')
     + '</tr></thead><tbody>' + body + '</tbody></table></div>';
@@ -5597,502 +5191,6 @@ function openHollyModal() {
   `);
 }
 
-// ════════════════════════════════════════
-// EXPEDITIONS
-// ════════════════════════════════════════
-const EXPEDITION_STATUS = {
-  idea:        { label: 'Idea',        icon: '💭', color: '#94a3b8' },
-  planning:    { label: 'Planning',    icon: '📋', color: '#f59e0b' },
-  inprogress:  { label: 'In Progress', icon: '🚀', color: '#16a34a' },
-  completed:   { label: 'Completed',   icon: '✅', color: '#2a78d6' },
-};
-
-function goExpeditions() {
-  go('expeditions');
-}
-
-async function renderExpeditionsPage() {
-  const main = document.getElementById('main');
-  updateBreadcrumb({ expeditions: true });
-  main.innerHTML = `
-    <div class="page-header">
-      <div style="display:flex;align-items:center;justify-content:space-between;">
-        <div>
-          <div class="page-title">🧭 Expeditions</div>
-          <div class="page-subtitle">Dreams, plans and adventures around the world</div>
-        </div>
-        <button class="admin-only action-btn" style="background:#8b5cf6;" onclick="openExpeditionForm()">+ New Expedition</button>
-      </div>
-    </div>
-    <div id="expeditions-list">Loading...</div>`;
-
-  const { data: expeditions } = await sb.from('expeditions')
-    .select('*').order('created_at', { ascending: false });
-
-  const list = document.getElementById('expeditions-list');
-  if (!expeditions?.length) {
-    list.innerHTML = '<div class="empty-state"><div class="es-icon">🧭</div><div class="es-text">No expeditions yet. Dream big!</div></div>';
-    return;
-  }
-
-  // City count per expedition
-  const { data: expCityRows } = await sb.from('expedition_cities').select('expedition_id');
-  const cityCount = {};
-  (expCityRows || []).forEach(r => { cityCount[r.expedition_id] = (cityCount[r.expedition_id] || 0) + 1; });
-
-  // ── Date helpers ──
-  const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  const parseISO = (v) => {
-    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v || '');
-    return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
-  };
-  const fmtISO = (v) => { const d = parseISO(v); return d ? `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}` : ''; };
-  // Estimated dates are free text ("Jan 2028", "Dec 2027"); a bare year is too vague to measure
-  const parseEst = (v) => {
-    const t = (v || '').trim();
-    if (!t || /^\d{4}$/.test(t) || !/\b\d{4}\b/.test(t)) return null;
-    const d = new Date(t + ' 1');
-    return isNaN(d) ? null : d;
-  };
-  const rangeText = (from, to) => from ? (to && to !== from ? `${from} → ${to}` : from) : (to ? `→ ${to}` : '');
-  const num = (n) => (Math.round(n * 10) / 10).toString();
-
-  // Executed dates win; otherwise fall back to the planned range (marked with ~)
-  const durationOf = (e) => {
-    let d1 = parseISO(e.actual_start), d2 = parseISO(e.actual_end), approx = false;
-    if (!(d1 && d2 && d2 >= d1)) {
-      d1 = parseEst(e.estimated_start); d2 = parseEst(e.estimated_end); approx = true;
-      if (!(d1 && d2 && d2 >= d1)) return null;
-    }
-    const days = Math.round((d2 - d1) / 86400000) + 1;
-    return { days, weeks: days / 7, months: days / 30.44, approx };
-  };
-
-  const th = (label, w, align) => `<th style="text-align:${align || 'center'};padding:10px 14px;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.4px;color:var(--muted);border-bottom:2px solid var(--border);${w ? 'width:' + w + ';' : ''}">${label}</th>`;
-  const tdMuted = 'text-align:center;padding:10px 14px;color:var(--muted);font-size:13px;';
-
-  // Group by status
-  const grouped = {};
-  Object.keys(EXPEDITION_STATUS).forEach(s => grouped[s] = []);
-  expeditions.forEach(e => { const s = e.status || 'idea'; if (!grouped[s]) grouped[s] = []; grouped[s].push(e); });
-
-  let html = '';
-  Object.entries(EXPEDITION_STATUS).forEach(([key, meta]) => {
-    if (!grouped[key]?.length) return;
-    const rows = grouped[key].map(e => {
-      const planned = rangeText(e.estimated_start, e.estimated_end);
-      const actual  = rangeText(fmtISO(e.actual_start), fmtISO(e.actual_end));
-      const dur = durationOf(e);
-      const n = cityCount[e.id] || 0;
-      const durCell = (v) => dur
-        ? `<td style="${tdMuted}color:var(--text);font-weight:600;" ${dur.approx ? 'title="Estimated from planned dates"' : ''}>${dur.approx ? '~' : ''}${v}</td>`
-        : `<td style="${tdMuted}">—</td>`;
-      return `<tr onclick="go('expedition',${e.id})" style="cursor:pointer;transition:background 0.12s;border-bottom:1px solid var(--border);"
-          onmouseover="this.style.background='var(--blue-pale)'" onmouseout="this.style.background=''">
-        <td style="padding:10px 14px;font-weight:700;font-size:15px;border-left:4px solid ${meta.color};">${e.name}</td>
-        <td style="${tdMuted}color:var(--text);font-weight:600;">${n || '—'}</td>
-        <td style="${tdMuted}">${planned || '—'}</td>
-        <td style="${tdMuted}${actual ? 'color:var(--text);' : ''}">${actual || '—'}</td>
-        ${durCell(dur ? dur.days : '')}
-        ${durCell(dur ? num(dur.weeks) : '')}
-        ${durCell(dur ? num(dur.months) : '')}
-      </tr>`;
-    }).join('');
-
-    html += `<div style="margin-bottom:28px;">
-      <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
-        <span style="font-size:18px;">${meta.icon}</span>
-        <span style="font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;color:var(--muted);">${meta.label}</span>
-        <span style="font-size:11px;color:var(--muted);background:var(--bg);padding:2px 8px;border-radius:99px;border:1px solid var(--border);">${grouped[key].length}</span>
-      </div>
-      <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;overflow-x:auto;box-shadow:var(--shadow);">
-        <table style="width:100%;border-collapse:collapse;font-size:14px;">
-          <thead><tr style="background:var(--bg);">
-            ${th('Expedition', '', 'left')}${th('Cities', '9%')}${th('Planned', '17%')}${th('Executed', '19%')}${th('Days', '7%')}${th('Weeks', '7%')}${th('Months', '8%')}
-          </tr></thead>
-          <tbody>${rows}</tbody>
-        </table>
-      </div>
-    </div>`;
-  });
-
-  list.innerHTML = html;
-}
-
-async function renderExpeditionDetail(id) {
-  const main = document.getElementById('main');
-  main.innerHTML = '<div style="padding:40px;text-align:center;color:var(--muted);">Loading...</div>';
-
-  await loadAllStats();
-  const [{ data: exp }, { data: expCities }] = await Promise.all([
-    sb.from('expeditions').select('*').eq('id', id).single(),
-    sb.from('expedition_cities').select('*').eq('expedition_id', id).order('sort_order'),
-  ]);
-
-  if (!exp) { main.innerHTML = '<div class="empty-state"><div class="es-icon">🧭</div><div class="es-text">Expedition not found.</div></div>'; return; }
-
-  // Enrich cities with coords from cities table
-  const cityIds = (expCities || []).map(c => c.city_id).filter(Boolean);
-  let cityCoords = {};
-  if (cityIds.length) {
-    const { data: cityRows } = await sb.from('cities').select('id, latitude, longitude').in('id', cityIds);
-    (cityRows || []).forEach(c => { cityCoords[c.id] = { lat: c.latitude, lng: c.longitude }; });
-  }
-  const cities = (expCities || []).map(c => ({
-    ...c,
-    latitude: c.latitude || cityCoords[c.city_id]?.lat,
-    longitude: c.longitude || cityCoords[c.city_id]?.lng,
-  }));
-
-  const meta = EXPEDITION_STATUS[exp.status] || EXPEDITION_STATUS.idea;
-  updateBreadcrumb({ expedition: exp });
-  window._currentExpedition = exp;
-  window._expeditionCities = cities;
-
-  main.innerHTML = `
-    <div class="back-btn" onclick="goExpeditions()">‹ Back to Expeditions</div>
-    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:16px;flex-wrap:wrap;">
-      <div>
-        <div style="font-family:'Barlow Condensed',sans-serif;font-size:32px;font-weight:800;color:var(--text);">${exp.name}</div>
-        <div style="display:flex;align-items:center;gap:8px;margin-top:6px;">
-          <span style="background:${meta.color};color:#fff;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;">${meta.icon} ${meta.label}</span>
-          ${exp.estimated_start ? `<span style="font-size:12px;color:var(--muted);">📅 ${exp.estimated_start}${exp.estimated_end ? ' → ' + exp.estimated_end : ''}</span>` : ''}
-          ${exp.actual_start ? `<span style="font-size:12px;color:var(--muted);">✈️ ${exp.actual_start}${exp.actual_end ? ' → ' + exp.actual_end : ''}</span>` : ''}
-        </div>
-      </div>
-      <div class="admin-only" style="display:flex;gap:8px;">
-        <button onclick="openExpeditionForm(${exp.id})" style="padding:8px 14px;font-size:12px;font-weight:600;border:1.5px solid var(--border);border-radius:8px;background:var(--card);color:var(--muted);cursor:pointer;">✏️ Edit</button>
-        <button onclick="deleteExpedition(${exp.id})" style="padding:8px 14px;font-size:12px;font-weight:600;border:1.5px solid #fca5a5;border-radius:8px;background:var(--card);color:#d03030;cursor:pointer;">🗑 Delete</button>
-      </div>
-    </div>
-
-    ${exp.description ? `<div style="font-size:14px;line-height:1.8;color:var(--text);margin-bottom:20px;padding:18px;background:var(--card);border-radius:12px;border:1px solid var(--border);text-align:justify;">${exp.description}</div>` : ''}
-
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;">
-      <div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-          <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;color:var(--muted);">📍 Route — ${cities.length} cities</div>
-          <button class="admin-only" onclick="openAddCityForm(${exp.id})" style="font-size:11px;padding:4px 10px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--muted);cursor:pointer;">+ Add City</button>
-        </div>
-        <div id="expedition-cities-list" style="max-height:400px;overflow-y:auto;">
-          ${cities.length ? cities.map((c, i) => {
-            const cs = cityStats[c.city_id] || {};
-            return `<div class="exp-city-row" data-id="${c.id}" draggable="true"
-              style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border);cursor:grab;">
-              <span class="admin-only" style="color:var(--muted);font-size:16px;cursor:grab;">⠿</span>
-              <span style="font-size:11px;color:var(--muted);width:18px;text-align:center;font-weight:700;">${i+1}</span>
-              <div style="flex:1;cursor:pointer;" onclick="navigateToCity(null,${c.city_id})">
-                <div style="font-size:13px;font-weight:700;color:var(--blue);">${c.city_name} <span style="font-size:11px;font-weight:400;color:var(--muted);">${c.country_name || ''}</span></div>
-                <div style="display:flex;gap:8px;margin-top:2px;">
-                  ${cs.hmTotal > 0 ? `<span style="font-size:10px;color:var(--run);">🏅 ${cs.hm}/${cs.hmTotal}</span>` : ''}
-                  ${cs.pkTotal > 0 ? `<span style="font-size:10px;color:var(--parkrun);">🏃 ${cs.pk}/${cs.pkTotal}</span>` : ''}
-                </div>
-              </div>
-              <button class="admin-only" onclick="removeExpeditionCity(${c.id},${exp.id})" style="background:none;border:none;cursor:pointer;color:#d03030;font-size:12px;">🗑</button>
-            </div>`;
-          }).join('') : '<div style="color:var(--muted);font-size:13px;text-align:center;padding:20px 0;">No cities yet — add cities to build your route</div>'}
-        </div>
-      </div>
-      <div id="expedition-map" style="border-radius:12px;overflow:hidden;border:1px solid var(--border);min-height:350px;"></div>
-    </div>`;
-
-  initExpeditionDragSort(exp.id);
-  renderExpeditionMap(cities);
-}
-
-function initExpeditionDragSort(expeditionId) {
-  const list = document.getElementById('expedition-cities-list');
-  if (!list || !isAdmin()) return;
-  let dragging = null;
-
-  list.querySelectorAll('.exp-city-row').forEach(row => {
-    row.addEventListener('dragstart', e => {
-      dragging = row;
-      row.style.opacity = '0.4';
-    });
-    row.addEventListener('dragend', async e => {
-      row.style.opacity = '1';
-      const rows = [...list.querySelectorAll('.exp-city-row')];
-      await Promise.all(rows.map((r, i) =>
-        sb.from('expedition_cities').update({ sort_order: i }).eq('id', parseInt(r.dataset.id))
-      ));
-      // Re-fetch cities in new order and re-render map
-      const expId = window._currentExpedition?.id;
-      if (!expId) return;
-      const { data: newCities } = await sb.from('expedition_cities')
-        .select('*').eq('expedition_id', expId).order('sort_order');
-      const cityIds = (newCities || []).map(c => c.city_id).filter(Boolean);
-      let cityCoords = {};
-      if (cityIds.length) {
-        const { data: cityRows } = await sb.from('cities').select('id, latitude, longitude').in('id', cityIds);
-        (cityRows || []).forEach(c => { cityCoords[c.id] = { lat: c.latitude, lng: c.longitude }; });
-      }
-      const enriched = (newCities || []).map(c => ({
-        ...c,
-        latitude: c.latitude || cityCoords[c.city_id]?.lat,
-        longitude: c.longitude || cityCoords[c.city_id]?.lng,
-      }));
-      window._expeditionCities = enriched;
-      renderExpeditionMap(enriched);
-    });
-    row.addEventListener('dragover', e => {
-      e.preventDefault();
-      const after = row.getBoundingClientRect().top + row.offsetHeight / 2 < e.clientY;
-      list.insertBefore(dragging, after ? row.nextSibling : row);
-      // Update numbers
-      list.querySelectorAll('.exp-city-row').forEach((r, i) => {
-        const num = r.querySelector('span:nth-child(2)');
-        if (num) num.textContent = i + 1;
-      });
-    });
-  });
-}
-
-
-async function renderExpeditionMap(cities) {
-  const container = document.getElementById('expedition-map');
-  if (!container) return;
-
-  // Destroy existing map if any
-  if (container._leaflet_map) {
-    container._leaflet_map.remove();
-    delete container._leaflet_map;
-    delete container._leaflet_id;
-  }
-  container.innerHTML = '';
-
-  if (!document.getElementById('leaflet-css')) {
-    const link = document.createElement('link');
-    link.id = 'leaflet-css'; link.rel = 'stylesheet';
-    link.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';
-    document.head.appendChild(link);
-  }
-  if (!window.L) {
-    await new Promise(resolve => {
-      const s = document.createElement('script');
-      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
-      s.onload = resolve; document.head.appendChild(s);
-    });
-  }
-
-  const withCoords = cities.filter(c => c.latitude && c.longitude);
-  container.innerHTML = '';
-  const map = L.map(container, { center: [20, 10], zoom: 2 });
-  container._leaflet_map = map;
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '© OpenStreetMap', maxZoom: 19
-  }).addTo(map);
-
-  if (withCoords.length) {
-    const markers = withCoords.map((c, i) => {
-      const icon = L.divIcon({
-        className: '',
-        html: `<div style="background:#8b5cf6;color:#fff;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.3);">${i+1}</div>`,
-        iconSize: [24, 24], iconAnchor: [12, 12],
-      });
-      return L.marker([c.latitude, c.longitude], { icon }).addTo(map)
-        .bindPopup(`<div style="font-weight:700;">${c.city_name}</div>${c.country_name ? `<div style="font-size:11px;color:#666;">${c.country_name}</div>` : ''}`);
-    });
-
-    // Draw route line
-    if (withCoords.length > 1) {
-      L.polyline(withCoords.map(c => [c.latitude, c.longitude]), {
-        color: '#8b5cf6', weight: 2, opacity: 0.7, dashArray: '6,6'
-      }).addTo(map);
-    }
-
-    const group = L.featureGroup(markers);
-    map.fitBounds(group.getBounds(), { padding: [30, 30], maxZoom: 8 });
-  }
-}
-
-function openExpeditionForm(id = null) {
-  const exp = id ? window._currentExpedition : null;
-  showModal(`
-    <div class="modal-header">
-      <div class="modal-title">${id ? '✏️ Edit Expedition' : '🧭 New Expedition'}</div>
-      <button class="modal-close" onclick="closeModal()">×</button>
-    </div>
-    <div class="modal-body">
-      <div id="exp-form-error"></div>
-      <div class="form-group">
-        <label class="form-label">Name</label>
-        <input class="form-input" id="exp-name" value="${exp?.name || ''}" placeholder="e.g. Ring Road Australia">
-      </div>
-      <div class="form-group">
-        <label class="form-label">Description <span class="optional">(optional)</span></label>
-        <textarea class="form-input" id="exp-desc" rows="4" placeholder="Describe your expedition idea...">${exp?.description || ''}</textarea>
-      </div>
-      <div class="form-group">
-        <label class="form-label">Status</label>
-        <select class="form-input" id="exp-status">
-          ${Object.entries(EXPEDITION_STATUS).map(([k, v]) => `<option value="${k}" ${(exp?.status||'idea')===k?'selected':''}>${v.icon} ${v.label}</option>`).join('')}
-        </select>
-      </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-        <div class="form-group">
-          <label class="form-label">Estimated Start</label>
-          <input class="form-input" id="exp-est-start" value="${exp?.estimated_start || ''}" placeholder="e.g. 2027, Jan 2028">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Estimated End</label>
-          <input class="form-input" id="exp-est-end" value="${exp?.estimated_end || ''}" placeholder="e.g. Dec 2027">
-        </div>
-      </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-        <div class="form-group">
-          <label class="form-label">Actual Start <span class="optional">(optional)</span></label>
-          <input class="form-input" id="exp-act-start" type="date" value="${exp?.actual_start || ''}">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Actual End <span class="optional">(optional)</span></label>
-          <input class="form-input" id="exp-act-end" type="date" value="${exp?.actual_end || ''}">
-        </div>
-      </div>
-    </div>
-    <div class="modal-footer">
-      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
-      <button class="btn-primary" id="exp-save-btn" onclick="submitExpeditionForm(${id || 'null'})">${id ? 'Save Changes' : 'Create Expedition'}</button>
-    </div>`);
-}
-
-async function submitExpeditionForm(id) {
-  const name = document.getElementById('exp-name')?.value.trim();
-  const btn = document.getElementById('exp-save-btn');
-  const err = document.getElementById('exp-form-error');
-  if (!name) { err.innerHTML = '<div class="form-error">Name is required.</div>'; return; }
-  btn.disabled = true; btn.textContent = 'Saving...';
-
-  const data = {
-    name,
-    description: document.getElementById('exp-desc')?.value.trim() || null,
-    status: document.getElementById('exp-status')?.value || 'idea',
-    estimated_start: document.getElementById('exp-est-start')?.value.trim() || null,
-    estimated_end: document.getElementById('exp-est-end')?.value.trim() || null,
-    actual_start: document.getElementById('exp-act-start')?.value || null,
-    actual_end: document.getElementById('exp-act-end')?.value || null,
-  };
-
-  let error;
-  if (id) {
-    ({ error } = await sb.from('expeditions').update(data).eq('id', id));
-    // If marking as completed, offer to mark cities/countries as visited
-    if (!error && data.status === 'completed') {
-      const expCities = await sb.from('expedition_cities').select('city_id').eq('expedition_id', id);
-      const cityIds = (expCities.data || []).map(c => c.city_id).filter(Boolean);
-      if (cityIds.length && confirm(`Mark all ${cityIds.length} cities and their countries as visited?`)) {
-        await sb.from('cities').update({ visited: true }).in('id', cityIds);
-        // Get country_ids for those cities
-        const { data: cityRows } = await sb.from('cities').select('country_id').in('id', cityIds);
-        const countryIds = [...new Set((cityRows || []).map(c => c.country_id).filter(Boolean))];
-        if (countryIds.length) await sb.from('countries').update({ visited: true }).in('id', countryIds);
-        // Invalidate caches so counters and maps pick up the new visited flags
-        statsLoaded = false;
-        countriesCache = null;
-        loadHeaderStats();
-      }
-    }
-  } else {
-    ({ error } = await sb.from('expeditions').insert(data));
-  }
-
-  if (error) { err.innerHTML = `<div class="form-error">${error.message}</div>`; btn.disabled = false; btn.textContent = 'Save'; return; }
-  closeModal();
-  if (id) renderExpeditionDetail(id);
-  else renderExpeditionsPage();
-}
-
-async function deleteExpedition(id) {
-  if (!confirm('Delete this expedition?')) return;
-  await sb.from('expeditions').delete().eq('id', id);
-  goExpeditions();
-}
-
-function openAddCityForm(expeditionId) {
-  // Load all cities with country info
-  sb.from('cities').select('id, name, state, country_id, countries(id, name, flag_emoji)').order('name').then(({ data: cities }) => {
-    const options = (cities || []).map(c =>
-      `<option value="${c.id}" data-lat="${c.latitude || ''}" data-lng="${c.longitude || ''}" data-country="${c.countries?.name || ''}" data-flag="${c.countries?.flag_emoji || ''}">
-        ${c.countries?.flag_emoji || ''} ${c.name}${c.state ? ', ' + c.state : ''} — ${c.countries?.name || ''}
-      </option>`
-    ).join('');
-
-    showModal(`
-      <div class="modal-header">
-        <div class="modal-title">📍 Add City to Route</div>
-        <button class="modal-close" onclick="closeModal()">×</button>
-      </div>
-      <div class="modal-body">
-        <div id="add-city-error"></div>
-        <div class="form-group">
-          <label class="form-label">Search & Select City</label>
-          <input type="text" id="exc-search" placeholder="Type to filter cities..."
-            oninput="filterExpeditionCitySelect()"
-            style="width:100%;padding:10px 14px;font-size:13px;border:1.5px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);outline:none;margin-bottom:8px;"
-            onfocus="this.style.borderColor='var(--blue)'" onblur="this.style.borderColor='var(--border)'">
-          <select id="exc-city-select" size="8"
-            style="width:100%;padding:8px;font-size:13px;border:1.5px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);">
-            ${options}
-          </select>
-        </div>
-      </div>
-      <div class="modal-footer">
-        <button class="btn-cancel" onclick="closeModal()">Cancel</button>
-        <button class="btn-primary" id="exc-save-btn" onclick="submitAddCity(${expeditionId})">Add to Route</button>
-      </div>`);
-
-    window._expeditionCityOptions = cities || [];
-  });
-}
-
-function filterExpeditionCitySelect() {
-  const q = document.getElementById('exc-search')?.value.toLowerCase().trim() || '';
-  const select = document.getElementById('exc-city-select');
-  if (!select) return;
-  const cities = window._expeditionCityOptions || [];
-  select.innerHTML = cities
-    .filter(c => !q ||
-      c.name.toLowerCase().includes(q) ||
-      (c.state || '').toLowerCase().includes(q) ||
-      (c.countries?.name || '').toLowerCase().includes(q))
-    .map(c => `<option value="${c.id}">
-      ${c.countries?.flag_emoji || ''} ${c.name}${c.state ? ', ' + c.state : ''} — ${c.countries?.name || ''}
-    </option>`).join('');
-}
-
-async function submitAddCity(expeditionId) {
-  const select = document.getElementById('exc-city-select');
-  const cityId = parseInt(select?.value);
-  if (!cityId) return;
-  const btn = document.getElementById('exc-save-btn');
-  btn.disabled = true; btn.textContent = 'Adding...';
-
-  const city = (window._expeditionCityOptions || []).find(c => c.id === cityId);
-
-  // Count existing to set sort_order
-  const { count } = await sb.from('expedition_cities')
-    .select('id', { count: 'exact', head: true })
-    .eq('expedition_id', expeditionId);
-
-  await sb.from('expedition_cities').insert({
-    expedition_id: expeditionId,
-    city_id: cityId,
-    city_name: city?.name || '',
-    country_name: city?.countries?.name || '',
-    latitude: city?.latitude || null,
-    longitude: city?.longitude || null,
-    sort_order: count || 0,
-  });
-
-  closeModal();
-  renderExpeditionDetail(expeditionId);
-}
-
-async function removeExpeditionCity(cityId, expeditionId) {
-  await sb.from('expedition_cities').delete().eq('id', cityId);
-  renderExpeditionDetail(expeditionId);
-}
-
 async function loadHeaderStats() {
   const [
     { data: allCountries },
@@ -6100,16 +5198,14 @@ async function loadHeaderStats() {
     { data: pkLocations },
     { data: pkResults },
     { data: hmRaces },
-    { data: hmResults },
-    { data: tourismEntries }
+    { data: hmResults }
   ] = await Promise.all([
     sb.from('countries').select('id, visited, map_id'),
     sb.from('cities').select('id, country_id, cover_photo, description, visited'),
     sb.from('parkrun_locations').select('id, city_id'),
     sb.from('parkrun_results').select('location_id'),
     sb.from('half_marathon_races').select('id, city_id'),
-    sb.from('half_marathon_results').select('race_id'),
-    sb.from('tourism_entries').select('city_id, visit_date')
+    sb.from('half_marathon_results').select('race_id')
   ]);
 
   function setStatBox(prefix, total, done) {
@@ -6150,7 +5246,6 @@ async function loadHeaderStats() {
   (pkLocations||[]).forEach(l => { if (pkDoneLocIds.has(l.id)) workedOnCityIds.add(l.city_id); });
   (hmRaces||[]).forEach(r => { if (hmDoneRaceIds.has(r.id)) workedOnCityIds.add(r.city_id); });
   (allCities||[]).forEach(c => { if (c.visited) workedOnCityIds.add(c.id); });
-  (tourismEntries||[]).forEach(t => { if (t.visit_date) workedOnCityIds.add(t.city_id); });
   marCityDone.forEach(id => workedOnCityIds.add(id));                                   // marathons run
   (walkData||[]).forEach(w => { if (w.walk_date) workedOnCityIds.add(w.city_id); });    // marathons walked
   setStatBox('cities', (allCities||[]).length, workedOnCityIds.size);
@@ -6169,8 +5264,6 @@ function go(level, val) {
   if (level === 'city')       { state.city = val; state.category=null; state.sub=null; state.parkrunLocation=null; }
   if (level === 'category')   { state.category = val; state.sub=null; state.parkrunLocation=null; }
   if (level === 'sub')        { state.sub = val; state.parkrunLocation=null; }
-  if (level === 'expeditions') state = { region:null, country:null, city:null, category:null, sub:null, parkrunLocation:null, globalView:'expeditions' };
-  if (level === 'expedition')  state = { region:null, country:null, city:null, category:null, sub:null, parkrunLocation:null, globalView:'expedition', expeditionId: val };
   render();
 }
 
@@ -6202,15 +5295,6 @@ function countriesInRegion(id) { return countriesCache.filter(c => c.region === 
 function updateBreadcrumb(ctx) {
   const bc = document.getElementById('breadcrumb');
   let parts = [`<span onclick="go('home')">World</span>`];
-  if (state.globalView === 'expeditions') {
-    parts.push(`<span class="sep">›</span><span class="current">Expeditions</span>`);
-    bc.innerHTML = parts.join(''); return;
-  }
-  if (state.globalView === 'expedition') {
-    parts.push(`<span class="sep">›</span><span onclick="go('expeditions')">Expeditions</span>`);
-    if (ctx.expedition) parts.push(`<span class="sep">›</span><span class="current">${ctx.expedition.name}</span>`);
-    bc.innerHTML = parts.join(''); return;
-  }
   if (state.globalView === 'parkruns') {
     parts.push(`<span class="sep">›</span><span class="current">All Parkruns</span>`);
     bc.innerHTML = parts.join(''); return;
@@ -6237,14 +5321,8 @@ function updateBreadcrumb(ctx) {
     parts.push(`<span class="sep">›</span>`);
     parts.push(state.category===null ? `<span class="current">${ctx.city.name}</span>` : `<span onclick="go('city',${state.city})">${ctx.city.name}</span>`);
   }
-  if (state.category !== null && state.category !== 'run') {
-    parts.push(`<span class="sep">›</span>`);
-    parts.push(state.sub===null ? `<span class="current">Tourism</span>` : `<span onclick="go('category','tourism')">Tourism</span>`);
-  }
   if (state.sub !== null) {
-    const label = state.category === 'run'
-      ? (state.sub === 'half_marathon' ? 'Half Marathons' : 'Parkruns')
-      : tourismMeta[state.sub].name;
+    const label = state.sub === 'half_marathon' ? 'Half Marathons' : 'Parkruns';
     parts.push(`<span class="sep">›</span>`);
     parts.push(`<span class="current">${label}</span>`);
   }
@@ -6310,17 +5388,6 @@ async function render() {
       + '</div>'
       + '<div id="cities-container">Loading...</div>';
     renderAllCities();
-    return;
-  }
-
-  // GLOBAL VIEW: Expeditions
-  if (state.globalView === 'expeditions') {
-    await renderExpeditionsPage();
-    return;
-  }
-
-  if (state.globalView === 'expedition' && state.expeditionId) {
-    await renderExpeditionDetail(state.expeditionId);
     return;
   }
 
@@ -6412,7 +5479,7 @@ async function render() {
         <button class="home-tab">⛰️ UTMBs</button>
         <button class="home-tab">👟 Other Races</button>
         <button class="home-tab" onclick="setHomeTab(this,'countries')">🌍 Countries</button>
-        <button class="home-tab" onclick="setHomeTab(this,'cities')">🏙️ Cities</button>
+        <button class="home-tab" id="home-tab-cities" onclick="setHomeTab(this,'cities')">🏙️ Cities</button>
       </div>
 
       <div id="home-tab-content" style="display:flex;flex-direction:column;gap:10px;">
@@ -6478,7 +5545,7 @@ async function render() {
   if (state.city === null) {
     updateBreadcrumb({ country });
 
-    // Landmarks (visited/total) and number of expeditions per city
+    // Landmarks (visited/total) per city
     const fetchByCity = async (table, cols, ids) => {
       const out = [];
       for (let i = 0; i < ids.length; i += 100) {
@@ -6488,18 +5555,11 @@ async function render() {
       return out;
     };
     const cityIdList = cities.map(c => c.id);
-    const [lmRows, ecRows] = await Promise.all([
-      fetchByCity('landmarks', 'city_id, visited', cityIdList),
-      fetchByCity('expedition_cities', 'city_id, expedition_id', cityIdList)
-    ]);
-    const lmTotal = {}, lmDone = {}, expIds = {};
+    const lmRows = await fetchByCity('landmarks', 'city_id, visited', cityIdList);
+    const lmTotal = {}, lmDone = {};
     lmRows.forEach(r => {
       lmTotal[r.city_id] = (lmTotal[r.city_id] || 0) + 1;
       if (r.visited) lmDone[r.city_id] = (lmDone[r.city_id] || 0) + 1;
-    });
-    ecRows.forEach(r => {
-      if (!expIds[r.city_id]) expIds[r.city_id] = new Set();
-      expIds[r.city_id].add(r.expedition_id);
     });
 
     const stateMap = {};
@@ -6522,7 +5582,7 @@ async function render() {
         let done = 0, total = 0;
         stateCities.forEach(function(city) {
           const cs = cityStats[city.id] || {};
-          done  += (cs.hm||0) + (cs.pk||0) + (cs.tourism||0);
+          done  += (cs.hm||0) + (cs.pk||0) + (cs.mar||0) + (cs.walk||0);
           total += (cs.hmTotal||0) + (cs.pkTotal||0);
         });
         return { done, total };
@@ -6539,18 +5599,15 @@ async function render() {
         const stateIcon = stateFlagMap[stateKey] || '📍';
         const label = stateKey === '—' ? 'No State' : stateKey;
 
-        let stateHMDone = 0, stateHMTotal = 0, statePKDone = 0, statePKTotal = 0, stateTourism = 0, stateLMDone = 0, stateLMTotal = 0;
-        const stateExpIds = new Set();
+        let stateHMDone = 0, stateHMTotal = 0, statePKDone = 0, statePKTotal = 0, stateLMDone = 0, stateLMTotal = 0;
         stateCities.forEach(function(city) {
           stateLMDone  += lmDone[city.id] || 0;
           stateLMTotal += lmTotal[city.id] || 0;
-          (expIds[city.id] || []).forEach(function(id) { stateExpIds.add(id); });
           const cs = cityStats[city.id] || {};
           stateHMDone  += cs.hm || 0;
           stateHMTotal += cs.hmTotal || 0;
           statePKDone  += cs.pk || 0;
           statePKTotal += cs.pkTotal || 0;
-          stateTourism += cs.tourism || 0;
         });
 
         const sortedCities = stateCities.slice().sort(function(a, b) {
@@ -6560,8 +5617,8 @@ async function render() {
         });
 
         const rows = sortedCities.map(function(city) {
-          const cs = cityStats[city.id] || { hm: 0, hmTotal: 0, pk: 0, pkTotal: 0, tourism: 0 };
-          const totalDone = (cs.hm||0) + (cs.pk||0) + (cs.tourism||0);
+          const cs = cityStats[city.id] || { hm: 0, hmTotal: 0, pk: 0, pkTotal: 0 };
+          const totalDone = (cs.hm||0) + (cs.pk||0);
           const allDone = (cs.hmTotal||0)+(cs.pkTotal||0) > 0 && cs.hm === cs.hmTotal && cs.pk === cs.pkTotal;
           const isWorkedOn = isCityVisited(city);
           const rowBg = isWorkedOn ? 'background:#d4f5e4;' : '';
@@ -6591,9 +5648,6 @@ async function render() {
             + cell(cs.hm, cs.hmTotal)
             + cell(cs.pk, cs.pkTotal)
             + cell(lmDone[city.id] || 0, lmTotal[city.id] || 0)
-            + (expIds[city.id]
-                ? '<td style="text-align:center;padding:10px 14px;font-weight:700;color:var(--text);">' + expIds[city.id].size + '</td>'
-                : '<td style="text-align:center;padding:10px 14px;color:var(--muted);">—</td>')
             + '</tr>';
         }).join('');
 
@@ -6618,12 +5672,11 @@ async function render() {
           + '<div style="background:var(--card);border:1px solid var(--border);border-radius:10px;overflow:hidden;box-shadow:var(--shadow);">'
           + '<table style="width:100%;border-collapse:collapse;font-size:14px;table-layout:fixed;">'
           + '<thead><tr style="background:var(--bg);">'
-          + '<th style="text-align:left;padding:10px 14px;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.4px;color:var(--muted);border-bottom:2px solid var(--border);width:24%;">City</th>'
+          + '<th style="text-align:left;padding:10px 14px;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.4px;color:var(--muted);border-bottom:2px solid var(--border);width:28%;">City</th>'
           + '<th style="text-align:center;padding:10px 14px;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.4px;color:var(--muted);border-bottom:2px solid var(--border);width:12%;">Population</th>'
-          + '<th style="text-align:center;padding:10px 14px;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.4px;color:var(--run);border-bottom:2px solid var(--border);width:17%;">🏅 Half Marathon</th>'
-          + '<th style="text-align:center;padding:10px 14px;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.4px;color:var(--parkrun);border-bottom:2px solid var(--border);width:20%;">🏃 Parkrun</th>'
-          + '<th style="text-align:center;padding:10px 14px;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.4px;color:var(--muted);border-bottom:2px solid var(--border);width:14%;">📍 Landmarks</th>'
-          + '<th style="text-align:center;padding:10px 14px;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.4px;color:#8b5cf6;border-bottom:2px solid var(--border);width:13%;">🧭 Expeditions</th>'
+          + '<th style="text-align:center;padding:10px 14px;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.4px;color:var(--run);border-bottom:2px solid var(--border);width:20%;">🏅 Half Marathon</th>'
+          + '<th style="text-align:center;padding:10px 14px;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.4px;color:var(--parkrun);border-bottom:2px solid var(--border);width:22%;">🏃 Parkrun</th>'
+          + '<th style="text-align:center;padding:10px 14px;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.4px;color:var(--muted);border-bottom:2px solid var(--border);width:18%;">📍 Landmarks</th>'
           + '</tr></thead>'
           + '<tbody>' + rows + '</tbody>'
           + (stateCities.length > 1
@@ -6633,9 +5686,6 @@ async function render() {
               + totalCell(stateHMDone, stateHMTotal)
               + totalCell(statePKDone, statePKTotal)
               + totalCell(stateLMDone, stateLMTotal)
-              + (stateExpIds.size
-                  ? '<td style="text-align:center;padding:10px 14px;font-weight:700;background:var(--bg);">' + stateExpIds.size + '</td>'
-                  : '<td style="text-align:center;padding:10px 14px;color:var(--muted);background:var(--bg);">—</td>')
               + '</tr></tfoot>'
             : '')
           + '</table></div>'
@@ -6662,15 +5712,11 @@ async function render() {
 
   const city = cities.find(c => c.id === state.city);
   const activities = await loadActivities(city.id);
-  const tourism = await loadTourism(city.id);
-  const cs = cityStats[city.id] || { hm: 0, hmTotal: 0, pk: 0, pkTotal: 0, tourism: 0 };
+  const cs = cityStats[city.id] || { hm: 0, hmTotal: 0, pk: 0, pkTotal: 0 };
 
   // LEVEL 3: CITY — Travel guide dashboard
   if (state.category === null) {
     updateBreadcrumb({ country, city });
-
-    const totalVisited = tourism.filter(t => t.visit_date).length;
-    const totalTourism = tourism.length;
 
     main.innerHTML = '<div style="text-align:center;padding:60px;color:var(--muted);">Loading...</div>';
 
@@ -6778,11 +5824,10 @@ async function render() {
       + '<div class="city-tab" id="tab-parkruns" onclick="showCityTab(\'parkruns\')">🏃 Parkruns</div>'
       + '<div class="city-tab" id="tab-landmarks" onclick="showCityTab(\'landmarks\')">🏛️ Landmarks</div>'
       + '<div class="city-tab" id="tab-map" onclick="showCityTab(\'map\')">🗺️ Map</div>'
-      + '<div class="city-tab" id="tab-expeditions" onclick="showCityTab(\'expeditions\')">🧭 Expeditions</div>'
       + '</div>'
       + '<div id="city-tab-content"></div>';
 
-    window._cityTabData = { city: cityData, country, tourism, cs, activities };
+    window._cityTabData = { city: cityData, country, cs, activities };
 
     // Load Wikipedia summary if URL exists
     // Show description from DB first, fallback to Wikipedia
@@ -6806,12 +5851,6 @@ async function render() {
     });
 
     showCityTab('halfmarathons');
-    return;
-  }
-
-  // LEVEL 4: redirect to city tab view
-  if (state.sub === null && state.category === 'tourism') {
-    go('city', state.city);
     return;
   }
 
