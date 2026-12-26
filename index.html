@@ -1124,7 +1124,7 @@
   .cm-num-l{font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-top:4px;}
   .cm-numbers-empty{font-size:13px;color:var(--muted);background:var(--card);border:1.5px dashed var(--border);border-radius:12px;padding:14px 18px;margin-bottom:20px;}
   .cm-h{font-family:'Barlow Condensed',sans-serif;font-size:26px;font-weight:800;margin:30px 0 14px;letter-spacing:-.2px;}
-  .cm-events{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:14px;}
+  .cm-events{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:14px;}
   .cm-ev-card{background:var(--card);border:1px solid var(--border);border-top:4px solid var(--ev);border-radius:14px;padding:16px 16px 12px;box-shadow:var(--shadow);display:flex;flex-direction:column;}
   .cm-ev-head{display:flex;align-items:center;gap:8px;margin-bottom:10px;}
   .cm-ev-icon{font-size:20px;} .cm-ev-title{font-size:13px;font-weight:800;flex:1;}
@@ -1906,6 +1906,13 @@ async function loadAllStats() {
       if (w.walk_date) walkDonePerCity[w.city_id] = (walkDonePerCity[w.city_id] || 0) + 1;
     });
 
+    const { data: allLm } = await sb.from('landmarks').select('city_id, visited');
+    const lmPerCity = {}, lmDonePerCity = {};
+    (allLm || []).forEach(l => {
+      lmPerCity[l.city_id] = (lmPerCity[l.city_id] || 0) + 1;
+      if (l.visited) lmDonePerCity[l.city_id] = (lmDonePerCity[l.city_id] || 0) + 1;
+    });
+
     const pkLocPerCity = {};
     locations.forEach(l => { pkLocPerCity[l.city_id] = (pkLocPerCity[l.city_id] || 0) + 1; });
 
@@ -1930,13 +1937,14 @@ async function loadAllStats() {
         pkTotal: pkLocPerCity[c.id] || 0,
         mar: marDonePerCity[c.id] || 0, marTotal: marPerCity[c.id] || 0,
         walk: walkDonePerCity[c.id] || 0, walkTotal: walkPerCity[c.id] || 0,
+        lm: lmDonePerCity[c.id] || 0, lmTotal: lmPerCity[c.id] || 0,
         visited: !!c.visited
       };
     });
 
     cities.forEach(c => {
       const cid = c.country_id;
-      if (!countryStats[cid]) countryStats[cid] = { hm:0, hmTotal:0, pk:0, pkTotal:0, cities:0, citiesVisited:0, mar:0, marTotal:0, walk:0, walkTotal:0 };
+      if (!countryStats[cid]) countryStats[cid] = { hm:0, hmTotal:0, pk:0, pkTotal:0, cities:0, citiesVisited:0, mar:0, marTotal:0, walk:0, walkTotal:0, lm:0, lmTotal:0 };
       const cs = cityStats[c.id];
       const cityVisited = cs.visited || cs.hm > 0 || cs.pk > 0 || cs.mar > 0 || cs.walk > 0;
       if (cityVisited) countryStats[cid].citiesVisited += 1;
@@ -1949,6 +1957,8 @@ async function loadAllStats() {
       countryStats[cid].marTotal     += cs.marTotal;
       countryStats[cid].walk         += cs.walk;
       countryStats[cid].walkTotal    += cs.walkTotal;
+      countryStats[cid].lm           += cs.lm;
+      countryStats[cid].lmTotal      += cs.lmTotal;
     });
 
     if (countriesCache) {
@@ -2331,8 +2341,11 @@ const CP_EV = {
   mar:  { icon: '🏁', label: 'Marathons',      color: '#dc2626' },
   hm:   { icon: '🏅', label: 'Half Marathons', color: '#f59e0b' },
   pk:   { icon: '🏃', label: 'Parkruns',       color: '#16a34a' },
-  walk: { icon: '🚶', label: 'Walking the World', color: '#0ea5e9' }
+  walk: { icon: '🚶', label: 'Walking the World', color: '#0ea5e9' },
+  lm:   { icon: '🏛️', label: 'Landmarks',      color: '#2a78d6' }
 };
+const CP_EVENT_KEYS = ['mar', 'hm', 'pk', 'walk'];   // landmarks are shown but never make a city "visited"
+const cpAnyDone = ev => CP_EVENT_KEYS.some(k => ev[k].some(r => r.done));
 // Fields of the city profile. type: n = number, t = short text, a = long text
 const CP_SECTIONS = [
   { id: 'basics', title: '🧭 At a glance', fields: [
@@ -2394,11 +2407,12 @@ function cpLatest(rows) {
 }
 
 async function cpLoadEvents(cityId) {
-  const [mar, hm, pkl, walks] = await Promise.all([
+  const [mar, hm, pkl, walks, lmq] = await Promise.all([
     sb.from('marathon_races').select('*').eq('city_id', cityId),
     sb.from('half_marathon_races').select('id, name').eq('city_id', cityId),
     sb.from('parkrun_locations').select('id, name, latitude, longitude').eq('city_id', cityId),
-    sb.from('walking_marathons').select('*').eq('city_id', cityId)
+    sb.from('walking_marathons').select('*').eq('city_id', cityId),
+    sb.from('landmarks').select('id, name, visited, latitude, longitude').eq('city_id', cityId)
   ]);
   const marR = mar.data || [], hmR = hm.data || [], pkR = pkl.data || [];
   const [marRes, hmRes, pkRes] = await Promise.all([
@@ -2408,7 +2422,8 @@ async function cpLoadEvents(cityId) {
   ]);
   const by = (arr, key) => (arr || []).reduce((o, r) => ((o[r[key]] = o[r[key]] || []).push(r), o), {});
   const mRes = by(marRes.data, 'race_id'), hRes = by(hmRes.data, 'race_id'), pRes = by(pkRes.data, 'location_id');
-  const ev = { mar: [], hm: [], pk: [], walk: [] };
+  const ev = { mar: [], hm: [], pk: [], walk: [], lm: [] };
+  (lmq.data || []).forEach(l => ev.lm.push({ name: l.name, done: !!l.visited, meta: l.visited ? 'Visited' : 'To visit', sort: l.name, lat: l.latitude, lng: l.longitude }));
   marR.forEach(r => {
     const res = mRes[r.id] || [], last = cpLatest(res);
     ev.mar.push({ name: r.name, done: res.length > 0, meta: res.length ? cpFmtDate(last.run_date) : (r.race_date ? 'Planned · ' + cpFmtDate(r.race_date) : 'Planned'), time: cpBest(res), sort: last ? last.run_date : '9' });
@@ -2426,14 +2441,14 @@ async function cpLoadEvents(cityId) {
       .map(([i, u]) => `<a href="${walkEsc(walkSafeUrl(u))}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="text-decoration:none;margin-left:6px;">${i}</a>`).join('');
     ev.walk.push({ name: 'Marathon walk', done: !!w.walk_date, meta: w.walk_date ? cpFmtDate(w.walk_date) : (w.planned_date ? 'Planned · ' + cpFmtDate(w.planned_date) : 'Planned'), time: w.finish_time, extra: links, sort: w.walk_date || '9' });
   });
-  Object.values(ev).forEach(a => a.sort((x, y) => (x.done === y.done ? String(y.sort).localeCompare(String(x.sort)) : x.done ? -1 : 1)));
+  Object.keys(ev).forEach(k => ev[k].sort((x, y) => (x.done === y.done ? (k === 'lm' ? String(x.sort).localeCompare(String(y.sort)) : String(y.sort).localeCompare(String(x.sort))) : x.done ? -1 : 1)));
   return ev;
 }
 
 function cpEventPanels(ev) {
   const add = {
     mar: 'openMarathonRaceForm()', hm: `openHalfMarathonRaceForm(${cpState.city.id})`,
-    pk: `openParkrunLocationForm(${cpState.city.id})`, walk: 'openWalkForm()'
+    pk: `openParkrunLocationForm(${cpState.city.id})`, walk: 'openWalkForm()', lm: `openLandmarkForm(${cpState.city.id})`
   };
   return '<div class="cm-events">' + Object.keys(CP_EV).map(k => {
     const m = CP_EV[k], rows = ev[k], done = rows.filter(r => r.done).length, total = rows.length;
@@ -2533,8 +2548,9 @@ async function cpRenderMap(city, ev) {
   if (box._leaflet_map) { box._leaflet_map.remove(); delete box._leaflet_id; }
   const hasCenter = city.latitude != null && city.longitude != null;
   const pks = ev.pk.filter(r => r.lat != null && r.lng != null);
-  if (!hasCenter && !pks.length) { box.innerHTML = '<div class="cm-numbers-empty">No coordinates for this city yet.</div>'; return; }
-  const center = hasCenter ? [city.latitude, city.longitude] : [pks[0].lat, pks[0].lng];
+  if (!hasCenter && !pks.length && !ev.lm.some(r => r.lat != null)) { box.innerHTML = '<div class="cm-numbers-empty">No coordinates for this city yet.</div>'; return; }
+  const firstPt = pks[0] || ev.lm.find(r => r.lat != null);
+  const center = hasCenter ? [city.latitude, city.longitude] : [firstPt.lat, firstPt.lng];
   const map = L.map(box, { center, zoom: 12, scrollWheelZoom: false });
   box._leaflet_map = map;
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(map);
@@ -2547,11 +2563,13 @@ async function cpRenderMap(city, ev) {
   const markers = [];
   if (hasCenter) {
     const centerEvents = [].concat(ev.mar, ev.hm, ev.walk);
-    const anyDone = centerEvents.some(r => r.done) || ev.pk.some(r => r.done);
+    const anyDone = cpAnyDone(ev);
     const lines = Object.keys(CP_EV).filter(k => k !== 'pk').flatMap(k => ev[k].map(r => `${CP_EV[k].icon} ${walkEsc(r.name)} ${r.done ? '✓' : '(planned)'}`)).join('<br>');
     markers.push(L.marker(center, { icon: pin(city.__visited || anyDone ? GREEN : PURPLE) }).addTo(map)
       .bindPopup(`<div style="font-family:-apple-system,sans-serif;min-width:150px;"><div style="font-weight:800;margin-bottom:4px;">🏙️ ${walkEsc(city.name)}</div>${lines || '<span style="color:#888">No events here</span>'}</div>`));
   }
+  ev.lm.filter(r => r.lat != null && r.lng != null).forEach(r => markers.push(L.marker([r.lat, r.lng], { icon: pin(r.done ? GREEN : PURPLE) }).addTo(map)
+    .bindPopup(`<div style="font-family:-apple-system,sans-serif;"><div style="font-weight:700;">🏛️ ${walkEsc(r.name)}</div><div style="font-size:12px;color:${r.done ? '#16a34a' : '#8b5cf6'};font-weight:700;">${r.done ? '✓ Visited' : 'To visit'}</div></div>`)));
   pks.forEach(r => markers.push(L.marker([r.lat, r.lng], { icon: pin(r.done ? GREEN : PURPLE) }).addTo(map)
     .bindPopup(`<div style="font-family:-apple-system,sans-serif;"><div style="font-weight:700;">🏃 ${walkEsc(r.name)}</div><div style="font-size:12px;color:${r.done ? '#16a34a' : '#8b5cf6'};font-weight:700;">${r.done ? '✓ Done' : 'Planned'}</div></div>`)));
   if (markers.length > 1) map.fitBounds(L.featureGroup(markers).getBounds(), { padding: [40, 40], maxZoom: 14 });
@@ -2565,7 +2583,8 @@ async function cpRefreshEvents() {
   cpState.events = ev;
   host.innerHTML = cpEventPanels(ev);
   cpRenderMap(cpState.city, ev);
-  const anyDone = Object.values(ev).some(a => a.some(r => r.done));
+  if (document.getElementById('city-tab-content')) renderLandmarksTab(cpState.city);
+  const anyDone = cpAnyDone(ev);
   if (anyDone && !cpState.city.visited) { const pill = document.getElementById('cm-status-pill'); if (pill && pill.dataset.state === 'planned') render(); }
 }
 
@@ -2581,7 +2600,7 @@ async function cpRenderPage(main, cityData, country) {
     cpLoadEvents(cityData.id)
   ]);
   const p = prof || {};
-  const anyDone = Object.values(ev).some(a => a.some(r => r.done));
+  const anyDone = cpAnyDone(ev);
   const visited = !!(cityData.visited || anyDone);
   cityData.__visited = visited;
   cpState = { city: cityData, country, profile: p, events: ev };
@@ -2626,6 +2645,8 @@ async function cpRenderPage(main, cityData, country) {
     ${cpKeyNumbers(cityData, p)}
     <div class="cm-h">🏃 The Maratourist log</div>
     <div id="cm-events-host">${cpEventPanels(ev)}</div>
+    <div class="cm-h">🏛️ Landmarks</div>
+    <div id="city-tab-content"></div>
     <div class="cm-h">📖 About ${walkEsc(cityData.name)}</div>
     ${about}
     <div class="cm-h">🌆 City profile</div>
@@ -2634,7 +2655,7 @@ async function cpRenderPage(main, cityData, country) {
     ${visited && cpGallery(cityData) ? `<div class="cm-h">📷 Gallery</div>${cpGallery(cityData)}` : ''}
     <div class="cm-h">🗺️ Map</div>
     <div id="cm-map" class="cm-map"></div>
-    <div class="cm-legend"><span><i style="background:#22c55e"></i>Done</span><span><i style="background:#8b5cf6"></i>Planned / want to go</span></div>`;
+    <div class="cm-legend"><span><i style="background:#22c55e"></i>Done / visited</span><span><i style="background:#8b5cf6"></i>Planned / want to go</span></div>`;
 
   window._onModalClose = cpRefreshEvents;
   const wikiArea = document.getElementById('wiki-summary-area');
@@ -2646,6 +2667,7 @@ async function cpRenderPage(main, cityData, country) {
     wikiArea.innerHTML = '<div class="cm-numbers-empty admin-only">No description yet — write one below or add a Wikipedia URL.</div>';
   }
   cpRenderMap(cityData, ev);
+  renderLandmarksTab(cityData);
 }
 
 // ── "Fill from Wikipedia": pulls as much as possible from Wikipedia + Wikidata into the profile form ──
@@ -4918,13 +4940,15 @@ let hubCityRows = [];
 
 const HUB_ACTIVITIES = [
   { key: 'mar',     icon: '🏁', label: 'Marathons',      done: 'mar',     total: 'marTotal' },
-  { key: 'hm',      icon: '🏅', label: 'Half Marathons', done: 'hm',      total: 'hmTotal' },
+  { key: 'hm',      icon: '🏅', label: 'Half Marathons', short: 'Half', done: 'hm',      total: 'hmTotal' },
   { key: 'pk',      icon: '🏃', label: 'Parkruns',       done: 'pk',      total: 'pkTotal' },
-  { key: 'walk',    icon: '🚶', label: 'Walks',          done: 'walk',    total: 'walkTotal' }
+  { key: 'walk',    icon: '🚶', label: 'Walks',          done: 'walk',    total: 'walkTotal' },
+  { key: 'lm',      icon: '🏛️', label: 'Landmarks',      done: 'lm',      total: 'lmTotal', noCount: true }   // shown, but not an "event"
 ];
+const HUB_EVENTS = HUB_ACTIVITIES.filter(a => !a.noCount);
 function hubPending(cs) {
   cs = cs || {};
-  return HUB_ACTIVITIES.reduce((n, a) => n + Math.max(0, (cs[a.total] || 0) - (cs[a.done] || 0)), 0);
+  return HUB_EVENTS.reduce((n, a) => n + Math.max(0, (cs[a.total] || 0) - (cs[a.done] || 0)), 0);
 }
 function hubActCell(cs, a) {
   cs = cs || {};
@@ -4940,8 +4964,8 @@ function hubPopM(m) {
   return Math.round(Number(m) * 1000000).toLocaleString('en-US');
 }
 // Default order: the most "interesting" first — events done, then visited, then events registered, then population
-const hubEvDone  = cs => HUB_ACTIVITIES.reduce((n, a) => n + ((cs || {})[a.done] || 0), 0);
-const hubEvTotal = cs => HUB_ACTIVITIES.reduce((n, a) => n + Math.max(((cs || {})[a.total] || 0), ((cs || {})[a.done] || 0)), 0);
+const hubEvDone  = cs => HUB_EVENTS.reduce((n, a) => n + ((cs || {})[a.done] || 0), 0);
+const hubEvTotal = cs => HUB_EVENTS.reduce((n, a) => n + Math.max(((cs || {})[a.total] || 0), ((cs || {})[a.done] || 0)), 0);
 function hubDefaultCmp(x, y, popX, popY, nameX, nameY) {
   return (hubEvDone(y.cs) - hubEvDone(x.cs)) || (y.visited - x.visited) || (hubEvTotal(y.cs) - hubEvTotal(x.cs))
       || ((popY || 0) - (popX || 0)) || (nameX || '').localeCompare(nameY || '');
@@ -5166,11 +5190,11 @@ function applyCountryFilters() {
       <td>${hubStatusTag(visited, pending)}</td>
       <td>${cs.cities > 0 ? `<span class="hub-act"><span style="color:${(cs.citiesVisited || 0) > 0 ? 'var(--text)' : '#8b5cf6'}">${cs.citiesVisited || 0}</span><span class="hub-act-sep">/</span><span class="hub-act-tot">${cs.cities}</span></span>` : '<span style="color:var(--muted)">–</span>'}</td>
       ${HUB_ACTIVITIES.map(a => `<td>${hubActCell(cs, a)}</td>`).join('')}</tr>`).join('');
-  el.innerHTML = '<div class="hub-table-wrap"><table class="hub-table">' + hubCols([13, 9.5, 10, 10.5, 7.5], 5) + '<thead><tr>'
+  el.innerHTML = '<div class="hub-table-wrap"><table class="hub-table">' + hubCols([12, 8.5, 9, 9, 7], 6) + '<thead><tr>'
     + hubTh('countries', 'name', 'Country', 'hub-left') + hubTh('countries', 'continent', 'Continent')
     + hubTh('countries', 'capital', 'Capital') + hubTh('countries', 'pop', 'Population', '', 'desc')
     + hubTh('countries', 'status', 'Status', '', 'desc') + hubTh('countries', 'cities', '🏙️ Cities', '', 'desc')
-    + HUB_ACTIVITIES.map(a => hubTh('countries', a.key, a.icon + ' ' + a.label, '', 'desc')).join('')
+    + HUB_ACTIVITIES.map(a => hubTh('countries', a.key, '<span style="display:block;font-size:14px;line-height:1.2" title="' + a.label + '">' + a.icon + '</span>' + (a.short || a.label), '', 'desc')).join('')
     + '</tr></thead><tbody>' + body + '</tbody></table></div>';
 }
 
@@ -5274,10 +5298,10 @@ function applyCityFilters() {
       <td>${city.population ? Number(city.population).toLocaleString('en-US') : '–'}</td>
       <td>${hubStatusTag(visited, pending)}</td>
       ${HUB_ACTIVITIES.map(a => `<td>${hubActCell(cs, a)}</td>`).join('')}</tr>`).join('');
-  el.innerHTML = '<div class="hub-table-wrap"><table class="hub-table">' + hubCols([14, 7.5, 13, 8.5, 9, 7], 4) + '<thead><tr>'
+  el.innerHTML = '<div class="hub-table-wrap"><table class="hub-table">' + hubCols([13, 7, 12, 8, 8.5, 6.5], 5) + '<thead><tr>'
     + hubTh('cities', 'name', 'City', 'hub-left') + hubTh('cities', 'state', 'State') + hubTh('cities', 'country', 'Country', 'hub-left') + hubTh('cities', 'continent', 'Continent')
     + hubTh('cities', 'pop', 'Population', '', 'desc') + hubTh('cities', 'status', 'Status', '', 'desc')
-    + HUB_ACTIVITIES.map(a => hubTh('cities', a.key, a.icon + ' ' + a.label, '', 'desc')).join('')
+    + HUB_ACTIVITIES.map(a => hubTh('cities', a.key, '<span style="display:block;font-size:14px;line-height:1.2" title="' + a.label + '">' + a.icon + '</span>' + (a.short || a.label), '', 'desc')).join('')
     + '</tr></thead><tbody>' + body + '</tbody></table></div>'
     + (sorted.length > shown.length ? `<div style="text-align:center;font-size:12px;color:var(--muted);margin-top:8px;">Showing the first ${shown.length} of ${sorted.length} cities — use the filters to narrow it down.</div>` : '');
 }
