@@ -4426,7 +4426,7 @@ function showCitiesOfCountry(countryId) {
 
 // ───────── COUNTRIES ─────────
 async function renderCountriesTab(content) {
-  content.innerHTML = hubSubTabs('countries', [['all', '📋 All Countries'], ['visited', '🌍 Visited Map'], ['planned', '💜 Planned Map']]);
+  content.innerHTML = hubSubTabs('countries', [['all', '📋 All Countries'], ['visited', '🌍 Visited Map']]);
   await loadRegionsAndCountries();
   await loadAllStats();
   setHubSub('countries', 'all');
@@ -4448,15 +4448,12 @@ async function setHubSub(which, sub) {
   if (!area) return;
   if (which === 'countries') {
     if (sub === 'all') return renderCountriesAll(area);
-    area.innerHTML = hubBox('ctry-world-map-container') + (sub === 'planned'
-      ? hubLegend([['#16a34a', 'Visited'], ['#8b5cf6', 'Planned'], ['#e1e0d9', 'Not yet', true]])
-      : hubLegend([['#16a34a', 'Visited'], ['#e1e0d9', 'Not visited', true]]));
-    loadWorldMap('ctry-world-map-container', sub === 'planned' ? { plannedCountryIds: hubPlannedCountryIds() } : {});
+    area.innerHTML = hubBox('ctry-world-map-container') + hubLegend([['#16a34a', 'Visited'], ['#e1e0d9', 'Not visited', true]]);
+    loadWorldMap('ctry-world-map-container');
   } else {
     if (sub === 'all') return renderCitiesAll(area);
-    area.innerHTML = hubBox('city-map-container') + (sub === 'planned'
-      ? hubLegend([['#22c55e', 'Visited'], ['#8b5cf6', 'Planned']]) : hubLegend([['#22c55e', 'Visited']]));
-    loadCitiesMap(sub === 'planned');
+    area.innerHTML = '<div id="city-map-filter"></div>' + hubBox('city-map-container');
+    setCityMapMode(window._cityMapMode || 'all');
   }
 }
 
@@ -4568,7 +4565,7 @@ function applyCountryFilters() {
 
 // ───────── CITIES ─────────
 async function renderCitiesTab(content) {
-  content.innerHTML = hubSubTabs('cities', [['all', '📋 All Cities'], ['visited', '🌍 Visited Map'], ['planned', '💜 Planned Map']]);
+  content.innerHTML = hubSubTabs('cities', [['all', '📋 All Cities'], ['map', '🗺️ City Map']]);
   await loadRegionsAndCountries();
   await loadAllStats();
   await loadHubCities();
@@ -4588,7 +4585,9 @@ async function loadHubCities() {
     const cs = cityStats[city.id] || {};
     const country = (countriesCache || []).find(c => c.id === city.country_id) || city.countries || {};
     const reg = (regionsCache || []).find(g => g.id === country.region);
-    return { city, cs, country, visited: isCityVisited(city), pending: hubPending(cs), continent: reg ? reg.name : '' };
+    const visited = isCityVisited(city);
+    // A registered city that is not visited yet is always "planned" (the wish list), even with no event in it
+    return { city, cs, country, visited, pending: visited ? hubPending(cs) : Math.max(1, hubPending(cs)), continent: reg ? reg.name : '' };
   });
   window._allCitiesData = out;   // used by the Cards view
 }
@@ -4672,7 +4671,16 @@ function applyCityFilters() {
     + (sorted.length > shown.length ? `<div style="text-align:center;font-size:12px;color:var(--muted);margin-top:8px;">Showing the first ${shown.length} of ${sorted.length} cities — use the filters to narrow it down.</div>` : '');
 }
 
-async function loadCitiesMap(includePlanned) {
+function setCityMapMode(mode) {
+  window._cityMapMode = mode;
+  const bar = document.getElementById('city-map-filter');
+  if (bar) bar.innerHTML = '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">' + [['all', 'All', '#6b7280'], ['visited', 'Visited', '#22c55e'], ['planned', 'Planned', '#8b5cf6']].map(([v, l, col]) =>
+    `<button onclick="setCityMapMode('${v}')" style="display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;font-size:12.5px;font-weight:700;cursor:pointer;border:1.5px solid ${mode === v ? col : 'var(--border)'};background:${mode === v ? col : '#fff'};color:${mode === v ? '#fff' : 'var(--text)'};"><span style="width:9px;height:9px;border-radius:50%;background:${mode === v ? '#fff' : col};display:inline-block;"></span>${l}</button>`).join('') + '</div>';
+  loadCitiesMap(mode);
+}
+async function loadCitiesMap(mode) {
+  mode = mode || 'all';
+  const showVisited = mode !== 'planned', includePlanned = mode !== 'visited';
   const container = document.getElementById('city-map-container');
   if (!container) return;
   if (container._leaflet_map) { container._leaflet_map.remove(); delete container._leaflet_id; }
@@ -4691,8 +4699,8 @@ async function loadCitiesMap(includePlanned) {
   }
   if (!hubCityRows.length) await loadHubCities();
   if (!document.getElementById('city-map-container')) return;
-  const pins = hubCityRows.filter(r => (r.visited || (includePlanned && r.pending > 0)) && r.city.latitude != null && r.city.longitude != null);
-  const noCoords = hubCityRows.filter(r => (r.visited || (includePlanned && r.pending > 0)) && (r.city.latitude == null || r.city.longitude == null)).length;
+  const pins = hubCityRows.filter(r => (r.visited ? showVisited : includePlanned) && r.city.latitude != null && r.city.longitude != null);
+  const noCoords = hubCityRows.filter(r => (r.visited ? showVisited : includePlanned) && (r.city.latitude == null || r.city.longitude == null)).length;
   container.innerHTML = '';
   const map = L.map(container, { center: [20, 10], zoom: 2, minZoom: 2, maxZoom: 14 });
   container._leaflet_map = map;
