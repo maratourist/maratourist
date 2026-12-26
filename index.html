@@ -1138,13 +1138,15 @@
   .cm-ev-meta{font-size:11.5px;color:var(--muted);} .cm-ev-row.plan .cm-ev-meta{color:#8b5cf6;}
   .cm-ev-time{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;}
   .cm-ev-empty,.cm-ev-more{font-size:12px;color:var(--muted);padding:6px 0;}
-  .ct-chips{display:flex;flex-wrap:wrap;gap:7px;} .ct-n{float:right;font-size:12px;font-weight:700;color:var(--muted);background:var(--bg);border-radius:99px;padding:1px 9px;}
-  .ct-chip{font-family:inherit;font-size:12.5px;font-weight:600;padding:6px 12px;border-radius:99px;border:1.5px solid var(--border);background:#fff;color:var(--text);cursor:default;}
+  .ct-sub{font-size:10.5px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);margin:12px 0 6px;} .ct-sub:first-of-type{margin-top:2px;}
+  .ct-chips{display:grid;grid-template-columns:1fr 1fr;gap:6px;} .ct-n{float:right;font-size:12px;font-weight:700;color:var(--muted);background:var(--bg);border-radius:99px;padding:1px 9px;}
+  .ct-chip{font-family:inherit;font-size:12px;font-weight:600;padding:6px 10px;border-radius:99px;display:flex;align-items:center;gap:5px;min-width:0;text-align:left;border:1.5px solid var(--border);background:#fff;color:var(--text);cursor:default;}
   .ct-chip.on{background:#eefbf3;border-color:#86d9a5;color:#14703c;} .ct-chip.on.auto{background:#f1ecfd;border-color:#c4b0f5;color:#6d28d9;}
   .ct-chip.off{opacity:.45;border-style:dashed;} button.ct-chip:not(:disabled){cursor:pointer;} button.ct-chip.off:hover{opacity:.9;}
+  .ct-chips .ct-add{grid-column:1;}
   .ct-add{font-family:inherit;font-size:12px;font-weight:700;padding:6px 12px;border-radius:99px;border:1.5px dashed var(--border);background:none;color:var(--muted);cursor:pointer;}
   .cm-more{margin-top:14px;} .cm-more summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--muted);margin-bottom:12px;}
-  .ct-chip small{opacity:.55;font-weight:700;margin-left:3px;}
+  .ct-chip small{opacity:.55;font-weight:700;margin-left:auto;padding-left:4px;} .ct-l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;}
   .cm-score{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px 20px;box-shadow:var(--shadow);}
   .cm-score-top{display:flex;gap:36px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px;}
   .cm-score-big{font-family:'Barlow Condensed',sans-serif;font-size:54px;font-weight:800;line-height:1;color:#7c3aed;} .cm-score-big.sm{font-size:32px;color:var(--text);}
@@ -1156,7 +1158,7 @@
   .cm-sc-pts{font-weight:800;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;} .cm-sc-pts em,.cm-sc-nb em{font-style:normal;font-weight:600;font-size:11px;color:var(--muted);}
   .cm-sc-nb{display:grid;grid-template-columns:1fr 60px 60px;gap:8px;padding:5px 0;border-top:1px solid var(--border);font-size:13px;}
   .cm-sc-nb.head{font-size:10.5px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);border-top:none;} .cm-sc-v,.cm-sc-p{text-align:right;font-variant-numeric:tabular-nums;} .cm-sc-p{font-weight:800;}
-  .tm-row{display:grid;grid-template-columns:52px 1fr 90px 34px;gap:8px;margin-bottom:6px;align-items:center;} .tm-row.head{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;}
+  .tm-row{display:grid;grid-template-columns:52px 1fr 130px 80px 34px;gap:8px;margin-bottom:6px;align-items:center;} .tm-row.head{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;}
   .tm-del{border:none;background:none;cursor:pointer;font-size:15px;opacity:.6;} .tm-del:hover{opacity:1;}
   .cm-ev-add{margin-top:8px;border:1.5px dashed var(--border);background:none;border-radius:8px;padding:6px;font-size:12px;font-weight:700;color:var(--muted);cursor:pointer;}
   .cm-ev-add:hover{border-color:var(--ev);color:var(--ev);}
@@ -1164,7 +1166,7 @@
   .cm-long-v{font-size:14.5px;line-height:1.75;white-space:pre-wrap;} .cm-wiki{display:inline-block;margin-top:8px;font-size:12px;font-weight:700;color:var(--blue);text-decoration:none;}
   .cm-about-edit textarea,.cm-about-edit input{width:100%;padding:10px 14px;font-size:13px;border:1.5px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);outline:none;font-family:inherit;}
   .cm-about-edit button{padding:10px 16px;font-size:13px;font-weight:600;border:none;border-radius:8px;background:var(--blue);color:#fff;cursor:pointer;}
-  .cm-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;}
+  .cm-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(390px,1fr));gap:14px;}
   .cm-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px 18px;box-shadow:var(--shadow);}
   .cm-card-title{font-size:14px;font-weight:800;margin-bottom:10px;}
   .cm-fact{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--border);font-size:13px;}
@@ -2614,18 +2616,27 @@ function cpFeatureSection(city) {
   const admin = isAdmin(), have = cityTagMap[city.id] || new Set();
   const auto = cityAutoTags(city);
   const autoChips = auto.length ? `<div class="cm-card" style="grid-column:1/-1"><div class="cm-card-title">📊 Automatic <span class="ct-n">${auto.length}</span></div><div class="ct-chips">`
-    + auto.map(a => `<span class="ct-chip on auto" title="Automatic tier · +${a.pts} pts">${a.emoji} ${walkEsc(a.label)}</span>`).join('') + '</div></div>' : '';
+    + auto.map(a => `<span class="ct-chip on auto" title="Automatic tier · +${a.pts} pts"><span>${a.emoji}</span><span class="ct-l">${walkEsc(a.label)}</span></span>`).join('') + '</div></div>' : '';
   const cards = CT_CATS.map(cat => {
     const defs = cityTagDefs.filter(d => d.category === cat.id);
-    const chips = defs.filter(d => admin || have.has(d.id)).map(d => {
+    const chip = d => {
       const on = have.has(d.id);
-      return `<button class="ct-chip ${on ? 'on' : 'off'}" ${admin ? `onclick="toggleCityTag(${city.id},${d.id})"` : 'disabled'} title="+${d.points || 0} pts${admin ? (on ? ' · click to remove' : ' · click to add') : ''}">${d.emoji || '•'} ${walkEsc(d.label)}${admin ? ` <small>${d.points || 0}</small>` : ''}</button>`;
-    }).join('');
+      return `<button class="ct-chip ${on ? 'on' : 'off'}" ${admin ? `onclick="toggleCityTag(${city.id},${d.id})"` : 'disabled'} title="+${d.points || 0} pts${admin ? (on ? ' · click to remove' : ' · click to add') : ''}"><span>${d.emoji || '•'}</span><span class="ct-l">${walkEsc(d.label)}</span>${admin ? `<small>${d.points || 0}</small>` : ''}</button>`;
+    };
+    // tags of the same sub-group stay together, with a small label above them
+    const groups = [];
+    defs.filter(d => admin || have.has(d.id)).forEach(d => {
+      const g = d.subcat || '';
+      let grp = groups.find(x => x.g === g);
+      if (!grp) groups.push(grp = { g, items: [] });
+      grp.items.push(d);
+    });
+    const body = groups.map(grp => (grp.g ? `<div class="ct-sub">${walkEsc(grp.g)}</div>` : '') + '<div class="ct-chips">' + grp.items.map(chip).join('') + '</div>').join('');
     const n = defs.filter(d => have.has(d.id)).length;
-    if (!chips && !admin) return '';
+    if (!body && !admin) return '';
     return `<div class="cm-card"><div class="cm-card-title">${cat.title}<span class="ct-n">${n}/${defs.length}</span></div>
-      <div class="ct-chips">${chips || '<span class="cm-ev-empty">Nothing tagged yet</span>'}
-        <button class="ct-add admin-only" onclick="openNewTagForm('${cat.id}')">+ New</button></div></div>`;
+      ${body || '<span class="cm-ev-empty">Nothing tagged yet</span>'}
+      <div class="ct-chips admin-only" style="margin-top:8px"><button class="ct-add" onclick="openNewTagForm('${cat.id}')">+ New</button></div></div>`;
   }).join('');
   return '<div class="admin-only" style="text-align:right;margin:-6px 0 10px"><button class="ct-add" onclick="openTagManager()">⚙️ Manage tags &amp; points</button></div>'
     + (cards || autoChips ? '<div class="cm-cards">' + autoChips + cards + '</div>' : '<div class="cm-numbers-empty">No features tagged yet.</div>');
@@ -2709,6 +2720,7 @@ function openTagManager() {
     <div class="tm-row" data-id="${d.id}">
       <input class="form-input tm-emoji" value="${walkEsc(d.emoji || '')}" maxlength="4">
       <input class="form-input tm-label" value="${walkEsc(d.label)}">
+      <input class="form-input tm-sub" value="${walkEsc(d.subcat || '')}" placeholder="group">
       <input class="form-input tm-points" type="number" value="${d.points || 0}">
       <button class="tm-del" title="Delete this tag" onclick="deleteTagDef(${d.id})">🗑</button>
     </div>`).join('')).join('');
@@ -2716,7 +2728,7 @@ function openTagManager() {
     <div class="modal-header"><div class="modal-title">⚙️ Tags &amp; points</div><button class="modal-close" onclick="closeModal()">×</button></div>
     <div class="modal-body" style="max-height:70vh;overflow:auto;">
       <div id="tm-error"></div>
-      <div class="tm-row head"><span></span><span>Name</span><span>Points</span><span></span></div>${rows}
+      <div class="tm-row head"><span></span><span>Name</span><span>Group</span><span>Points</span><span></span></div>${rows}
     </div>
     <div class="modal-footer"><button class="btn-cancel" onclick="closeModal()">Cancel</button><button class="btn-primary" id="tm-save" onclick="saveTagManager()">Save changes</button></div>`);
 }
@@ -2725,9 +2737,9 @@ async function saveTagManager() {
   let failed = null;
   for (const row of document.querySelectorAll('.tm-row[data-id]')) {
     const id = Number(row.dataset.id), d = cityTagDefs.find(x => x.id === id); if (!d) continue;
-    const upd = { emoji: row.querySelector('.tm-emoji').value.trim() || null, label: row.querySelector('.tm-label').value.trim(), points: parseInt(row.querySelector('.tm-points').value, 10) || 0 };
+    const upd = { emoji: row.querySelector('.tm-emoji').value.trim() || null, label: row.querySelector('.tm-label').value.trim(), points: parseInt(row.querySelector('.tm-points').value, 10) || 0, subcat: row.querySelector('.tm-sub').value.trim() || null };
     if (!upd.label) continue;
-    if (upd.emoji === (d.emoji || null) && upd.label === d.label && upd.points === (d.points || 0)) continue;
+    if (upd.emoji === (d.emoji || null) && upd.label === d.label && upd.points === (d.points || 0) && upd.subcat === (d.subcat || null)) continue;
     const { error } = await sb.from('city_tag_defs').update(upd).eq('id', id);
     if (error) { failed = error.message; break; }
   }
