@@ -1158,7 +1158,8 @@
   .cm-sc-pts{font-weight:800;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;} .cm-sc-pts em,.cm-sc-nb em{font-style:normal;font-weight:600;font-size:11px;color:var(--muted);}
   .cm-sc-nb{display:grid;grid-template-columns:1fr 60px 60px;gap:8px;padding:5px 0;border-top:1px solid var(--border);font-size:13px;}
   .cm-sc-nb.head{font-size:10.5px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);border-top:none;} .cm-sc-v,.cm-sc-p{text-align:right;font-variant-numeric:tabular-nums;} .cm-sc-p{font-weight:800;}
-  .tm-row{display:grid;grid-template-columns:52px 1fr 130px 80px 34px;gap:8px;margin-bottom:6px;align-items:center;} .tm-row.head{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;}
+  .tm-row{display:grid;grid-template-columns:52px 1fr 130px 80px 34px;gap:6px 8px;margin-bottom:10px;align-items:center;} .tm-rule{grid-column:2 / 5;font-size:12px;color:var(--muted);} .tm-row.head{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;}
+  .tr-row{padding:7px 0;border-top:1px solid var(--border);} .tr-name{font-weight:700;font-size:13px;} .tr-name small{color:var(--muted);font-weight:600;margin-left:6px;} .tr-rule{font-size:12.5px;color:var(--text);margin-top:2px;} .tr-rule em{color:var(--muted);}
   .tm-del{border:none;background:none;cursor:pointer;font-size:15px;opacity:.6;} .tm-del:hover{opacity:1;}
   .cm-ev-add{margin-top:8px;border:1.5px dashed var(--border);background:none;border-radius:8px;padding:6px;font-size:12px;font-weight:700;color:var(--muted);cursor:pointer;}
   .cm-ev-add:hover{border-color:var(--ev);color:var(--ev);}
@@ -2384,7 +2385,8 @@ const CP_SECTIONS = [
   { id: 'economy', title: '💰 Economy', fields: [
     { k: 'gdp_billion_usd', l: 'GDP', t: 'n', hint: 'US$ billion', f: v => 'US$ ' + Number(v).toLocaleString('en-US') + ' B' },
     { k: 'gdp_per_capita_usd', l: 'GDP per capita', t: 'n', hint: 'US$', f: v => 'US$ ' + Number(v).toLocaleString('en-US') },
-    { k: 'cost_of_living', l: 'Cost of living', t: 't' } ] },
+    { k: 'cost_of_living', l: 'Cost of living', t: 't' },
+    { k: 'gawc_rank', l: 'Global city rank (GaWC)', t: 's', opts: ['Alpha++', 'Alpha+', 'Alpha', 'Alpha-', 'Beta+', 'Beta', 'Beta-', 'Gamma+', 'Gamma', 'Gamma-', 'Sufficiency'], hint: 'from the GaWC list; counts as automatic points' } ] },
   { id: 'travel', title: '✈️ Travel & transport', fields: [
     { k: 'airports', l: 'Airports', t: 'n', f: v => String(v) },
     { k: 'main_airport', l: 'Main airport', t: 't' },
@@ -2501,11 +2503,11 @@ function cpEventPanels(ev) {
 // ═══════════════════════════════════════════════════════════
 const CT_CATS = [
   { id: 'transport',  title: '🚉 Transport',        short: 'Transport' },
-  { id: 'status',     title: '🏛️ Status & power',   short: 'Status' },
+  { id: 'economy',    title: '💼 Economy & status', short: 'Economy' },
+  { id: 'knowledge',  title: '🎓 Knowledge & health', short: 'Knowledge' },
   { id: 'geography',  title: '🌊 Geography',        short: 'Geography' },
   { id: 'experience', title: '🎭 Culture & fun',    short: 'Culture' },
-  { id: 'economy',    title: '💼 Economy',          short: 'Economy' },
-  { id: 'running',    title: '🏃 Running & sport',  short: 'Running' },
+  { id: 'running',    title: '🏃 Sport',            short: 'Sport' },
   { id: 'visitor',    title: '🧳 Visitor-friendly', short: 'Visitor' }
 ];
 // Numbeo indices. w = weight in our Quality-of-Life score; inv = lower is better; info = shown only, no points
@@ -2520,6 +2522,7 @@ const NB_FIELDS = [
   { k: 'numbeo_traffic',    l: 'Traffic Commute Time',     w: 1, inv: true },
   { k: 'numbeo_pollution',  l: 'Pollution',                w: 1, inv: true }
 ];
+const GAWC = { 'Alpha++': 900, 'Alpha+': 750, 'Alpha': 600, 'Alpha-': 500, 'Beta+': 400, 'Beta': 300, 'Beta-': 250, 'Gamma+': 200, 'Gamma': 150, 'Gamma-': 100, 'Sufficiency': 50 };
 const CT_BONUS = [[0.8, 0.25], [0.5, 0.10]];   // share of the category's tags → bonus on the category points
 const AUTO_TIERS = {
   pop:  { emoji: '👥', tiers: [[10e6, 800, '10M+ people'], [5e6, 500, '5M+ people'], [1e6, 300, '1M+ people'], [250e3, 100, '250k+ people'], [50e3, 20, '50k+ people']] },
@@ -2569,6 +2572,7 @@ function cityAutoTags(city) {
     if (t) out.push({ emoji: AUTO_TIERS[key].emoji, label: t[2], pts: t[1] });
   };
   pick('pop', pop); pick('tour', p.tourists_millions); pick('gdp', p.gdp_billion_usd);
+  if (p.gawc_rank && GAWC[p.gawc_rank] != null) out.push({ emoji: '🌐', label: 'Global city · GaWC ' + p.gawc_rank, pts: GAWC[p.gawc_rank] });
   return out;
 }
 function numbeoScore(cityId) {
@@ -2621,7 +2625,7 @@ function cpFeatureSection(city) {
     const defs = cityTagDefs.filter(d => d.category === cat.id);
     const chip = d => {
       const on = have.has(d.id);
-      return `<button class="ct-chip ${on ? 'on' : 'off'}" ${admin ? `onclick="toggleCityTag(${city.id},${d.id})"` : 'disabled'} title="+${d.points || 0} pts${admin ? (on ? ' · click to remove' : ' · click to add') : ''}"><span>${d.emoji || '•'}</span><span class="ct-l">${walkEsc(d.label)}</span>${admin ? `<small>${d.points || 0}</small>` : ''}</button>`;
+      return `<button class="ct-chip ${on ? 'on' : 'off'}" ${admin ? `onclick="toggleCityTag(${city.id},${d.id})"` : 'disabled'} title="${walkEsc((d.rule ? d.rule + '\n' : '') + '+' + (d.points || 0) + ' pts' + (admin ? (on ? ' · click to remove' : ' · click to add') : ''))}"><span>${d.emoji || '•'}</span><span class="ct-l">${walkEsc(d.label)}</span>${admin ? `<small>${d.points || 0}</small>` : ''}</button>`;
     };
     // tags of the same sub-group stay together, with a small label above them
     const groups = [];
@@ -2638,7 +2642,7 @@ function cpFeatureSection(city) {
       ${body || '<span class="cm-ev-empty">Nothing tagged yet</span>'}
       <div class="ct-chips admin-only" style="margin-top:8px"><button class="ct-add" onclick="openNewTagForm('${cat.id}')">+ New</button></div></div>`;
   }).join('');
-  return '<div class="admin-only" style="text-align:right;margin:-6px 0 10px"><button class="ct-add" onclick="openTagManager()">⚙️ Manage tags &amp; points</button></div>'
+  return '<div class="admin-only" style="text-align:right;margin:-6px 0 10px"><button class="ct-add" onclick="openTagRules()">📖 Tag rules</button> <button class="ct-add" onclick="openTagManager()">⚙️ Manage tags &amp; points</button></div>'
     + (cards || autoChips ? '<div class="cm-cards">' + autoChips + cards + '</div>' : '<div class="cm-numbers-empty">No features tagged yet.</div>');
 }
 
@@ -2714,6 +2718,16 @@ async function submitNewTag() {
   window._onModalClose = cpRefreshEvents;
 }
 
+// Read-only list of the rule behind each tag, so the evaluation stays consistent
+function openTagRules() {
+  const body = CT_CATS.map(cat => {
+    const defs = cityTagDefs.filter(d => d.category === cat.id);
+    return `<div class="form-section-title">${cat.title}</div>` + (defs.map(d => `<div class="tr-row"><div class="tr-name">${d.emoji || '•'} ${walkEsc(d.label)} <small>${d.points || 0} pts</small></div><div class="tr-rule">${d.rule ? walkEsc(d.rule) : '<em>— no rule written yet —</em>'}</div></div>`).join('') || '<div class="cm-ev-empty">No tags</div>');
+  }).join('');
+  showModal(`<div class="modal-header"><div class="modal-title">📖 Tag rules</div><button class="modal-close" onclick="closeModal()">×</button></div>
+    <div class="modal-body" style="max-height:72vh;overflow:auto;"><div style="font-size:12px;color:var(--muted);margin-bottom:6px">How to decide whether a city gets each tag. Edit the rules in ⚙️ Manage tags &amp; points.</div>${body}</div>
+    <div class="modal-footer"><button class="btn-primary" onclick="closeModal()">Close</button></div>`);
+}
 // Admin: edit every tag (name, emoji, points) or delete it
 function openTagManager() {
   const rows = CT_CATS.map(cat => `<div class="form-section-title">${cat.title}</div>` + cityTagDefs.filter(d => d.category === cat.id).map(d => `
@@ -2723,6 +2737,7 @@ function openTagManager() {
       <input class="form-input tm-sub" value="${walkEsc(d.subcat || '')}" placeholder="group">
       <input class="form-input tm-points" type="number" value="${d.points || 0}">
       <button class="tm-del" title="Delete this tag" onclick="deleteTagDef(${d.id})">🗑</button>
+      <input class="form-input tm-rule" value="${walkEsc(d.rule || '')}" placeholder="Rule: when does a city get this tag?">
     </div>`).join('')).join('');
   showModal(`
     <div class="modal-header"><div class="modal-title">⚙️ Tags &amp; points</div><button class="modal-close" onclick="closeModal()">×</button></div>
@@ -2737,9 +2752,9 @@ async function saveTagManager() {
   let failed = null;
   for (const row of document.querySelectorAll('.tm-row[data-id]')) {
     const id = Number(row.dataset.id), d = cityTagDefs.find(x => x.id === id); if (!d) continue;
-    const upd = { emoji: row.querySelector('.tm-emoji').value.trim() || null, label: row.querySelector('.tm-label').value.trim(), points: parseInt(row.querySelector('.tm-points').value, 10) || 0, subcat: row.querySelector('.tm-sub').value.trim() || null };
+    const upd = { emoji: row.querySelector('.tm-emoji').value.trim() || null, label: row.querySelector('.tm-label').value.trim(), points: parseInt(row.querySelector('.tm-points').value, 10) || 0, subcat: row.querySelector('.tm-sub').value.trim() || null, rule: row.querySelector('.tm-rule').value.trim() || null };
     if (!upd.label) continue;
-    if (upd.emoji === (d.emoji || null) && upd.label === d.label && upd.points === (d.points || 0) && upd.subcat === (d.subcat || null)) continue;
+    if (upd.emoji === (d.emoji || null) && upd.label === d.label && upd.points === (d.points || 0) && upd.subcat === (d.subcat || null) && upd.rule === (d.rule || null)) continue;
     const { error } = await sb.from('city_tag_defs').update(upd).eq('id', id);
     if (error) { failed = error.message; break; }
   }
@@ -3149,7 +3164,7 @@ async function cpFillFromWikipedia() {
   }
 
   // fill only the empty inputs, so nothing you typed is overwritten
-  const labels = Object.fromEntries(CP_SECTIONS.flatMap(s => s.fields).filter(f => !f.k.startsWith('numbeo_')).map(f => [f.k, f.l]));
+  const labels = Object.fromEntries(CP_SECTIONS.flatMap(s => s.fields).filter(f => !f.k.startsWith('numbeo_') && f.k !== 'gawc_rank').map(f => [f.k, f.l]));
   const filled = [], kept = [];
   labels.__desc = 'Description';
   Object.keys(got).forEach(k => {
@@ -3173,6 +3188,7 @@ function openCityProfileForm() {
   const field = (f, ph) => {
     const v = cpHasVal(p[f.k]) ? walkEsc(p[f.k]) : '';
     const label = `<label class="form-label">${f.l}${f.hint ? ` <span class="optional">(${f.hint})</span>` : ''}</label>`;
+    if (f.t === 's') return `<div class="form-group">${label}<select class="form-input" id="cp-${f.k}"><option value="">— none —</option>${f.opts.map(o => `<option value="${o}" ${p[f.k] === o ? 'selected' : ''}>${o}</option>`).join('')}</select></div>`;
     if (f.t === 'a') return `<div class="form-group">${label}<textarea class="form-input" id="cp-${f.k}" rows="3" style="resize:vertical">${v}</textarea></div>`;
     return `<div class="form-group">${label}<input class="form-input" id="cp-${f.k}" ${f.t === 'n' ? 'type="number" step="any"' : ''} placeholder="${ph || f.ph || ''}" value="${v}"></div>`;
   };
