@@ -2136,7 +2136,7 @@ const CP_SECTIONS = [
   { id: 'travel', title: '✈️ Travel & transport', fields: [
     { k: 'airports', l: 'Airports', t: 'n', f: v => String(v) },
     { k: 'main_airport', l: 'Main airport', t: 't' },
-    { k: 'tourists_millions', l: 'Tourists per year', t: 'n', hint: 'millions', f: v => Number(v).toLocaleString('en-US') + ' M' },
+    { k: 'tourists_millions', l: 'Tourists per year', t: 'n', hint: 'in millions, e.g. 6.5 — a full number like 6500000 also works', f: v => tourM(v).toLocaleString('en-US') + ' M' },
     { k: 'getting_there', l: 'Getting there', t: 'a' },
     { k: 'public_transport', l: 'Getting around', t: 'a' } ] },
   { id: 'food', title: '🍜 Food & culture', fields: [
@@ -2277,6 +2277,8 @@ const CT_BONUS = [[0.8, 0.25], [0.5, 0.10]];   // share of the category's tags �
 // Population: 7 levels (min = first inhabitant of the level)
 const POP_TIERS = [[10e6 + 1, 800, 'Megalopolis'], [5e6 + 1, 500, 'Metropolis'], [1e6 + 1, 300, 'Major city'], [250e3 + 1, 100, 'City'], [50e3 + 1, 20, 'Regional city'], [5e3 + 1, 10, 'Town'], [0, 5, 'Small town']];
 const POP_RANGES = ['10M+', '5M – 10M', '1M – 5M', '250k – 1M', '50k – 250k', '5k – 50k', 'up to 5k'];
+// Visitors are stored in millions; if a full number (e.g. 11000000) is typed, convert it
+const tourM = v => { const n = Number(v); return n >= 1000 ? n / 1e6 : n; };
 const CUISINE_TIERS = [[50, 300, 'Global table'], [31, 150, 'Very diverse'], [16, 80, 'Diverse'], [6, 30, 'Some variety'], [0, 0, 'Limited']];
 const AUTO_TIERS = {
   tour: { emoji: '🧳', tiers: [[20, 750, '20M+ visitors/yr'], [10, 500, '10M+ visitors/yr'], [5, 300, '5M+ visitors/yr'], [1, 150, '1M+ visitors/yr'], [0.1, 50, '100k+ visitors/yr']] }
@@ -2327,7 +2329,7 @@ function cityAutoTags(city) {
     const i = POP_TIERS.findIndex(x => Number(pop) >= x[0]);
     out.push({ grp: 'pop', emoji: '👥', label: POP_TIERS[i][2] + ' · level ' + (POP_TIERS.length - i) + '/' + POP_TIERS.length, pts: POP_TIERS[i][1] });
   }
-  pick('tour', p.tourists_millions);
+  pick('tour', cpHasVal(p.tourists_millions) ? tourM(p.tourists_millions) : null);
   if (p.cuisines_count != null && p.cuisines_count !== '' && Number(p.cuisines_count) >= 0) {
     const n = Number(p.cuisines_count), t = CUISINE_TIERS.find(x => n >= x[0]);
     out.push({ grp: 'cuisine', emoji: '🍽️', label: t[2] + ' · ' + n + ' cuisines', pts: t[1] });
@@ -2396,7 +2398,7 @@ function ctAutoPanels(city, auto) {
   const popCur = popTag ? POP_TIERS.findIndex(x => Number(pop) >= x[0]) : -1;
   const cuN = Number(p.cuisines_count), cuCur = cuTag ? CUISINE_TIERS.findIndex(x => cuN >= x[0]) : -1;
   const cuRows = CUISINE_TIERS.map((t, i) => [i === 0 ? '50+' : i === CUISINE_TIERS.length - 1 ? '0 – 5' : t[0] + ' – ' + (CUISINE_TIERS[i - 1][0] - 1), (CUISINE_TIERS.length - i) + '. ' + t[2], t[1]]);
-  const tM = p.tourists_millions, tNum = tM != null && tM !== '' ? Number(tM) : null;
+  const tM = p.tourists_millions, tNum = tM != null && tM !== '' ? tourM(tM) : null;
   const tCur = tourTag ? AUTO_TIERS.tour.tiers.findIndex(x => tNum >= x[0]) : -1;
   const grid = (head, items, cur) => `<table class="ct-leg"><thead><tr><th>${head}</th><th>pts</th></tr></thead><tbody>` + items.map((it, i) => `<tr class="${i === cur ? 'cur' : ''}"><td>${it[0]}</td><td>${it[1]}</td></tr>`).join('') + '</tbody></table>';
   const gKeys = Object.keys(GAWC), gCur = gawcTag ? gKeys.indexOf(p.gawc_rank) : -1;
@@ -2621,7 +2623,7 @@ function cpKeyNumbers(city, p) {
   if (cpHasVal(p.gdp_billion_usd)) items.push(['💰', 'US$ ' + Number(p.gdp_billion_usd).toLocaleString('en-US') + ' B', 'GDP']);
   if (cpHasVal(p.gdp_per_capita_usd)) items.push(['💵', 'US$ ' + Number(p.gdp_per_capita_usd).toLocaleString('en-US'), 'GDP / capita']);
   if (cpHasVal(p.airports)) items.push(['✈️', p.airports, 'Airports']);
-  if (cpHasVal(p.tourists_millions)) items.push(['🧳', Number(p.tourists_millions).toLocaleString('en-US') + ' M', 'Tourists / yr']);
+  if (cpHasVal(p.tourists_millions)) items.push(['🧳', tourM(p.tourists_millions).toLocaleString('en-US') + ' M', 'Tourists / yr']);
   { const sc = cityScore(city).total; if (sc > 0) items.push(['⭐', ctFmt(sc), 'Score']); }
   if (cpHasVal(p.elevation_m)) items.push(['⛰️', Number(p.elevation_m).toLocaleString('en-US') + ' m', 'Elevation']);
   if (!items.length) return '<div class="cm-numbers-empty admin-only">Add city numbers (GDP, airports, tourists…) with “✏️ Edit city profile” above.</div>';
@@ -3043,6 +3045,7 @@ async function submitCityProfile() {
     } else row[f.k] = raw === '' ? null : raw;
   }
   ['blog_url', 'video_url', 'strava_url', 'photos_url'].forEach(k => { if (row[k]) row[k] = walkSafeUrl(row[k]); });
+  if (row.tourists_millions != null) row.tourists_millions = tourM(row.tourists_millions);
   if (row.rating != null) row.rating = Math.max(1, Math.min(5, Math.round(row.rating)));
   const btn = document.getElementById('cp-save-btn'); btn.disabled = true; btn.textContent = 'Saving…';
   const desc = document.getElementById('cp-desc').value.trim(), wurl = document.getElementById('cp-wiki-url').value.trim();
