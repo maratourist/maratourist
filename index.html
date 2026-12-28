@@ -1130,6 +1130,7 @@
   .cm-numbers{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px;margin-bottom:26px;}
   .cm-num{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px 12px;text-align:center;box-shadow:var(--shadow);}
   .cm-num-i{font-size:20px;margin-bottom:4px;} .cm-num-v{font-family:'Barlow Condensed',sans-serif;font-size:21px;font-weight:700;line-height:1.1;white-space:nowrap;}
+  .cm-num.txt{grid-column:span 2;} .cm-num.txt .cm-num-v{font-size:16px;white-space:normal;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
   .cm-num-l{font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-top:4px;}
   .cm-numbers-empty{font-size:13px;color:var(--muted);background:var(--card);border:1.5px dashed var(--border);border-radius:12px;padding:14px 18px;margin-bottom:20px;}
   .cm-h{font-family:'Barlow Condensed',sans-serif;font-size:26px;font-weight:800;margin:30px 0 14px;letter-spacing:-.2px;}
@@ -2621,29 +2622,25 @@ function cpFactValue(f, v) { return f.f ? f.f(v) : String(v); }
 function cpHasVal(v) { return v !== null && v !== undefined && v !== ''; }
 
 function cpKeyNumbers(city, p) {
-  const items = [];
+  const items = [];   // [icon, value, label, isText]
+  const tz = v => { const m = String(v).match(/UTC\s*\/?\s*(?:GMT)?\s*([+\-−]\s?\d{1,2}(?::\d{2})?)/i); return m ? 'UTC' + m[1].replace(/\s/g, '').replace('−', '-') : String(v); };
   if (city.population) items.push(['👥', Number(city.population).toLocaleString('en-US'), 'Population']);
   if (cpHasVal(p.founded_year)) items.push(['📅', p.founded_year, 'Founded']);
   if (cpHasVal(p.area_km2)) items.push(['📐', Number(p.area_km2).toLocaleString('en-US') + ' km²', 'Area']);
-  if (cpHasVal(p.avg_net_salary_brl)) items.push(['💵', 'R$ ' + Number(p.avg_net_salary_brl).toLocaleString('en-US'), 'Net salary / mo']);
+  if (cpHasVal(p.elevation_m)) items.push(['⛰️', Number(p.elevation_m).toLocaleString('en-US') + ' m', 'Elevation']);
+  if (cpHasVal(p.timezone)) items.push(['🕒', tz(p.timezone), 'Time zone']);
   if (cpHasVal(p.airports)) items.push(['✈️', p.airports, 'Airports']);
   if (cpHasVal(p.tourists_millions)) items.push(['🧳', tourM(p.tourists_millions).toLocaleString('en-US') + ' M', 'Tourists / yr']);
+  if (cpHasVal(p.avg_net_salary_brl)) items.push(['💵', 'R$ ' + Math.round(Number(p.avg_net_salary_brl)).toLocaleString('en-US'), 'Net salary / mo']);
   { const sc = cityScore(city).total; if (sc > 0) items.push(['⭐', ctFmt(sc), 'Score']); }
-  if (cpHasVal(p.elevation_m)) items.push(['⛰️', Number(p.elevation_m).toLocaleString('en-US') + ' m', 'Elevation']);
+  if (cpHasVal(p.languages)) items.push(['🗣️', p.languages, 'Languages', 1]);
+  if (cpHasVal(p.currency)) items.push(['💱', p.currency, 'Currency', 1]);
+  if (cpHasVal(p.climate)) items.push(['🌦️', p.climate, 'Climate', 1]);
+  if (cpHasVal(p.best_time)) items.push(['🗓️', p.best_time, 'Best time to visit', 1]);
   if (!items.length) return '<div class="cm-numbers-empty admin-only">Add city numbers (salary, airports, tourists…) with “✏️ Edit city profile” above.</div>';
-  return '<div class="cm-numbers">' + items.map(([i, v, l]) => `<div class="cm-num"><div class="cm-num-i">${i}</div><div class="cm-num-v">${walkEsc(v)}</div><div class="cm-num-l">${l}</div></div>`).join('') + '</div>';
+  return '<div class="cm-numbers">' + items.map(([i, v, l, txt]) => `<div class="cm-num${txt ? ' txt' : ''}" title="${walkEsc(v)}"><div class="cm-num-i">${i}</div><div class="cm-num-v">${walkEsc(v)}</div><div class="cm-num-l">${l}</div></div>`).join('') + '</div>';
 }
 
-function cpProfileCards(p) {
-  const cards = CP_SECTIONS.filter(s => s.id !== 'story').map(s => {
-    const have = s.fields.filter(f => cpHasVal(p[f.k]));
-    if (!have.length) return '';
-    const short = have.filter(f => f.t !== 'a').map(f => `<div class="cm-fact"><span class="cm-fact-l">${f.l}</span><span class="cm-fact-v">${walkEsc(cpFactValue(f, p[f.k]))}</span></div>`).join('');
-    const long = have.filter(f => f.t === 'a').map(f => `<div class="cm-long"><div class="cm-fact-l">${f.l}</div><div class="cm-long-v">${walkEsc(p[f.k])}</div></div>`).join('');
-    return `<div class="cm-card"><div class="cm-card-title">${s.title}</div>${short}${long}</div>`;
-  }).join('');
-  return cards ? '<div class="cm-cards">' + cards + '</div>' : '';
-}
 
 function cpVisitSection(p, city) {
   const linkBtn = (u, label) => cpHasVal(u) ? `<a class="cm-link" href="${walkEsc(walkSafeUrl(u))}" target="_blank" rel="noopener">${label}</a>` : '';
@@ -2790,7 +2787,6 @@ async function cpRenderPage(main, cityData, country) {
     <div id="cm-features">${cpFeatureSection(cityData)}</div>
     <div class="cm-h">⭐ Score</div>
     <div id="cm-score">${cpScoreSection(cityData)}</div>
-    ${cpProfileCards(p) ? `<details class="cm-more"><summary>More facts &amp; figures</summary>${cpProfileCards(p)}</details>` : ''}
     ${visited ? `<div class="cm-h">📝 My visit</div>${cpVisitSection(p, cityData)}` : ''}
     ${visited && cpGallery(cityData) ? `<div class="cm-h">📷 Gallery</div>${cpGallery(cityData)}` : ''}
     <div class="cm-h">🗺️ Map</div>
