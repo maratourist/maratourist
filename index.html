@@ -2258,9 +2258,11 @@ const GFCI_TIERS = [[10, 600], [30, 400], [60, 250], [Infinity, 120]];   // posi
 const GAWC = { 'Alpha++': 900, 'Alpha+': 750, 'Alpha': 600, 'Alpha-': 500, 'Beta+': 400, 'Beta': 300, 'Beta-': 250, 'Gamma+': 200, 'Gamma': 150, 'Gamma-': 100, 'Sufficiency': 50 };
 const CT_BONUS = [[0.8, 0.25], [0.5, 0.10]];   // share of the category's tags → bonus on the category points
 // Variety of cuisines: number of different cuisines with 3+ restaurants in the city
+// Population: 7 levels (min = first inhabitant of the level)
+const POP_TIERS = [[10e6 + 1, 800, 'Megalopolis'], [5e6 + 1, 500, 'Metropolis'], [1e6 + 1, 300, 'Major city'], [250e3 + 1, 100, 'City'], [50e3 + 1, 20, 'Regional city'], [5e3 + 1, 10, 'Town'], [0, 5, 'Small town']];
+const POP_RANGES = ['10M+', '5M – 10M', '1M – 5M', '250k – 1M', '50k – 250k', '5k – 50k', 'up to 5k'];
 const CUISINE_TIERS = [[50, 300, 'Global table'], [31, 150, 'Very diverse'], [16, 80, 'Diverse'], [6, 30, 'Some variety'], [0, 0, 'Limited']];
 const AUTO_TIERS = {
-  pop:  { emoji: '👥', tiers: [[10e6, 800, '10M+ people'], [5e6, 500, '5M+ people'], [1e6, 300, '1M+ people'], [250e3, 100, '250k+ people'], [50e3, 20, '50k+ people']] },
   tour: { emoji: '🧳', tiers: [[20, 750, '20M+ visitors/yr'], [10, 500, '10M+ visitors/yr'], [5, 300, '5M+ visitors/yr'], [1, 150, '1M+ visitors/yr'], [0.1, 50, '100k+ visitors/yr']] }
 };
 let cityTagDefs = [], cityTagMap = {}, cityProfileMap = {}, cityPopMap = {}, cityTagsLoaded = false, _nbMax = null;
@@ -2303,15 +2305,19 @@ function cityAutoTags(city) {
   const pick = (key, v) => {
     if (v == null || v === '') return;
     const t = AUTO_TIERS[key].tiers.find(x => Number(v) >= x[0]);
-    if (t) out.push({ emoji: AUTO_TIERS[key].emoji, label: t[2], pts: t[1] });
+    if (t) out.push({ grp: 'tour', emoji: AUTO_TIERS[key].emoji, label: t[2], pts: t[1] });
   };
-  pick('pop', pop); pick('tour', p.tourists_millions);
+  if (pop != null && pop !== '' && Number(pop) >= 0) {
+    const i = POP_TIERS.findIndex(x => Number(pop) >= x[0]);
+    out.push({ grp: 'pop', emoji: '👥', label: POP_TIERS[i][2] + ' · level ' + (POP_TIERS.length - i) + '/' + POP_TIERS.length, pts: POP_TIERS[i][1] });
+  }
+  pick('tour', p.tourists_millions);
   if (p.cuisines_count != null && p.cuisines_count !== '' && Number(p.cuisines_count) >= 0) {
     const n = Number(p.cuisines_count), t = CUISINE_TIERS.find(x => n >= x[0]);
-    out.push({ emoji: '🍽️', label: t[2] + ' · ' + n + ' cuisines', pts: t[1] });
+    out.push({ grp: 'cuisine', emoji: '🍽️', label: t[2] + ' · ' + n + ' cuisines', pts: t[1] });
   }
-  if (p.gfci_rank != null && p.gfci_rank !== '' && Number(p.gfci_rank) > 0) out.push({ emoji: '💹', label: 'Financial centre · GFCI #' + p.gfci_rank, pts: GFCI_TIERS.find(t => Number(p.gfci_rank) <= t[0])[1] });
-  if (p.gawc_rank && GAWC[p.gawc_rank] != null) out.push({ emoji: '🌐', label: 'Global city · GaWC ' + p.gawc_rank, pts: GAWC[p.gawc_rank] });
+  if (p.gfci_rank != null && p.gfci_rank !== '' && Number(p.gfci_rank) > 0) out.push({ grp: 'rank', emoji: '💹', label: 'Financial centre · GFCI #' + p.gfci_rank, pts: GFCI_TIERS.find(t => Number(p.gfci_rank) <= t[0])[1] });
+  if (p.gawc_rank && GAWC[p.gawc_rank] != null) out.push({ grp: 'rank', emoji: '🌐', label: 'Global city · GaWC ' + p.gawc_rank, pts: GAWC[p.gawc_rank] });
   return out;
 }
 // Relative score of a group of indices: best city = 1000, the others proportional; weighted average of the ones the city has
@@ -2343,7 +2349,8 @@ function cityScore(city) {
   const auto = cityAutoTags(city), autoPts = auto.reduce((n, a) => n + a.pts, 0);
   const nb = numbeoScore(city.id), econ = dynScore(city.id, ECON_FIELDS);
   const tagsPts = cats.reduce((n, c) => n + c.total, 0) + autoPts;
-  return { cats, auto, autoPts, nb, econ, tagsPts, nbPts: nb.score || 0, econPts: econ.score || 0, total: Math.round(tagsPts + (nb.score || 0) + (econ.score || 0)) };
+  const autoGrp = g => auto.filter(a => a.grp === g).reduce((n, a) => n + a.pts, 0);
+  return { cats, auto, autoPts, autoPop: autoGrp('pop'), autoCuisine: autoGrp('cuisine'), autoOther: autoGrp('tour') + autoGrp('rank'), nb, econ, tagsPts, nbPts: nb.score || 0, econPts: econ.score || 0, total: Math.round(tagsPts + (nb.score || 0) + (econ.score || 0)) };
 }
 // Cities that have any tag or any profile number are "ranked"
 function ctRankedIds() {
@@ -2360,7 +2367,7 @@ const cityFeatureCount = city => ((cityTagMap[city.id] && cityTagMap[city.id].si
 function cpFeatureSection(city) {
   const admin = isAdmin(), have = cityTagMap[city.id] || new Set();
   const auto = cityAutoTags(city);
-  const autoChips = auto.length ? `<div class="cm-card" style="grid-column:1/-1"><div class="cm-card-title">📊 Automatic <span class="ct-n">${auto.length}</span></div><div class="ct-chips">`
+  const autoChips = auto.length ? `<div class="cm-card" style="grid-column:1/-1"><div class="cm-card-title">📊 By the numbers <span class="ct-n">${auto.length}</span></div><div class="ct-chips">`
     + auto.map(a => `<span class="ct-chip on auto" title="Automatic tier · +${a.pts} pts"><span>${a.emoji}</span><span class="ct-l">${walkEsc(a.label)}</span></span>`).join('') + '</div></div>' : '';
   const cards = CT_CATS.map(cat => {
     const defs = cityTagDefs.filter(d => d.category === cat.id);
@@ -2393,7 +2400,10 @@ function cpScoreSection(city) {
   const catRows = s.cats.map(c => `<div class="cm-sc-row"><span class="cm-sc-name">${c.title}</span><span class="cm-sc-have">${c.have}/${c.count}</span>
       <div class="cm-sc-bar"><div style="width:${c.max ? Math.min(100, c.total / c.max * 100) : 0}%"></div></div>
       <span class="cm-sc-pts">${ctFmt(c.total)}${c.bonus ? ` <em>incl. +${ctFmt(c.bonus)} bonus</em>` : ''}</span></div>`).join('');
-  const autoRow = `<div class="cm-sc-row"><span class="cm-sc-name">📊 Automatic</span><span class="cm-sc-have">${s.auto.length}</span><div class="cm-sc-bar"><div style="width:${Math.min(100, s.autoPts / 2000 * 100)}%"></div></div><span class="cm-sc-pts">${ctFmt(s.autoPts)}</span></div>`;
+  const autoLine = (name, have, pts, max) => have ? `<div class="cm-sc-row"><span class="cm-sc-name">${name}</span><span class="cm-sc-have"></span><div class="cm-sc-bar"><div style="width:${Math.min(100, pts / max * 100)}%"></div></div><span class="cm-sc-pts">${ctFmt(pts)}</span></div>` : '';
+  const grpHas = g => s.auto.some(a => a.grp === g);
+  const autoRow = autoLine('👥 Population', grpHas('pop'), s.autoPop, 800) + autoLine('🍽️ Cuisines', grpHas('cuisine'), s.autoCuisine, 300)
+    + autoLine('🧳 Visitors &amp; rankings', grpHas('tour') || grpHas('rank'), s.autoOther, 1500);
   const nbRows = s.nb.parts.length
     ? s.nb.parts.map(x => `<div class="cm-sc-nb"><span>${x.f.l}${x.f.w > 1 ? ' <em>×' + x.f.w + '</em>' : ''}</span><span class="cm-sc-v">${x.v}</span><span class="cm-sc-p">${ctFmt(x.pts)}</span></div>`).join('')
     : '<div class="cm-ev-empty">No Numbeo numbers yet.</div>';
@@ -2464,8 +2474,20 @@ async function submitNewTag() {
 }
 
 // Read-only list of the rule behind each tag, so the evaluation stays consistent
+function ctLegendHTML() {
+  const tbl = (title, head, rows) => `<div class="form-section-title">${title}</div><table class="hub-table" style="font-size:12.5px;margin-bottom:6px"><thead><tr><th class="hub-left">${head[0]}</th><th class="hub-left">${head[1]}</th><th>Points</th></tr></thead><tbody>`
+    + rows.map(r => `<tr><td class="hub-left">${r[0]}</td><td class="hub-left">${r[1]}</td><td style="font-weight:700">${r[2]}</td></tr>`).join('') + '</tbody></table>';
+  const pop = POP_TIERS.map((t, i) => [POP_RANGES[i], POP_TIERS.length - i + '. ' + t[2], t[1]]);
+  const cu = CUISINE_TIERS.map((t, i) => [i === 0 ? '50 or more' : i === CUISINE_TIERS.length - 1 ? '0 – 5' : (t[0] + ' – ' + (CUISINE_TIERS[i - 1][0] - 1)), t[2], t[1]]);
+  const tt = AUTO_TIERS.tour.tiers.map(t => [t[2], 'Visitors per year', t[1]]);
+  const gf = GFCI_TIERS.map((t, i) => [t[0] === Infinity ? 'Any other position' : 'Top ' + t[0], 'GFCI financial centre', t[1]]);
+  const gw = Object.keys(GAWC).map(k => [k, 'GaWC global city', GAWC[k]]);
+  return '<div class="form-section-title" style="font-size:15px">📊 By the numbers — automatic points</div>'
+    + tbl('👥 Population', ['Inhabitants', 'Level'], pop) + tbl('🍽️ Cuisines (3+ restaurants each)', ['Cuisines', 'Level'], cu)
+    + tbl('🧳 Visitors', ['Visitors', 'Measure'], tt) + tbl('💹 Rankings', ['Rank', 'List'], gf.concat(gw));
+}
 function openTagRules() {
-  const body = CT_CATS.map(cat => {
+  const body = ctLegendHTML() + CT_CATS.map(cat => {
     const defs = cityTagDefs.filter(d => d.category === cat.id);
     return `<div class="form-section-title">${cat.title}</div>` + (defs.map(d => `<div class="tr-row"><div class="tr-name">${d.emoji || '•'} ${walkEsc(d.label)} <small>${d.points || 0} pts</small></div><div class="tr-rule">${d.rule ? walkEsc(d.rule) : '<em>— no rule written yet —</em>'}</div></div>`).join('') || '<div class="cm-ev-empty">No tags</div>');
   }).join('');
@@ -2534,18 +2556,18 @@ async function renderCityRanking(area) {
   byTotal.forEach((x, i) => { x.rank = i + 1; });
   const val = (x, k) => k === 'name' ? x.r.city.name.toLowerCase() : k === 'country' ? (x.r.country.name || '').toLowerCase()
     : k === 'rank' ? x.rank : k === 'total' ? x.s.total : k === 'tags' ? x.s.tagsPts : k === 'nb' ? x.s.nbPts
-    : k === 'auto' ? x.s.autoPts : k === 'econ' ? x.s.econPts : (x.s.cats.find(c => c.id === k) || { total: 0 }).total;
+    : k === 'pop' ? x.s.autoPop : k === 'cuis' ? x.s.autoCuisine : k === 'oth' ? x.s.autoOther : k === 'econ' ? x.s.econPts : (x.s.cats.find(c => c.id === k) || { total: 0 }).total;
   rows.sort((a, b) => { const va = val(a, rankSort.key), vb = val(b, rankSort.key); return (va < vb ? -1 : va > vb ? 1 : 0) * rankSort.dir || a.rank - b.rank; });
   if (!rows.length) { area.innerHTML = '<div class="empty-state"><div class="es-icon">🏆</div><div class="es-text">No ranked cities yet — open a city, tag what it has and add the Numbeo indices.</div></div>'; return; }
   const th = (k, label, cls) => `<th class="${cls || ''}" style="cursor:pointer" onclick="setRankSort('${k}')">${label}${rankSort.key === k ? (rankSort.dir < 0 ? ' ▼' : ' ▲') : ''}</th>`;
-  const catW = (100 - 4 - 13 - 11 - 8 - 7 - 7 - 7 - 6) / CT_CATS.length;
-  area.innerHTML = `<div class="hub-table-wrap"><table class="hub-table"><colgroup><col style="width:4%"><col style="width:13%"><col style="width:11%"><col style="width:7%"><col style="width:7%"><col style="width:7%"><col style="width:6%">${CT_CATS.map(() => `<col style="width:${catW}%">`).join('')}</colgroup>
-    <thead><tr>${th('rank', '#')}${th('name', 'City', 'hub-left')}${th('country', 'Country', 'hub-left')}${th('total', '⭐ Total')}${th('tags', 'Tags')}${th('nb', '🌐 Numbeo')}${th('econ', '💰 GDP')}${th('auto', 'Auto')}${CT_CATS.map(c => th(c.id, c.short)).join('')}</tr></thead>
+  const catW = (100 - 4 - 12 - 10 - 6 - 5 - 6 - 5 - 6 - 5 - 6) / CT_CATS.length;
+  area.innerHTML = `<div class="hub-table-wrap"><table class="hub-table"><colgroup><col style="width:4%"><col style="width:12%"><col style="width:10%"><col style="width:6%"><col style="width:5%"><col style="width:6%"><col style="width:5%"><col style="width:6%"><col style="width:5%"><col style="width:6%">${CT_CATS.map(() => `<col style="width:${catW}%">`).join('')}</colgroup>
+    <thead><tr>${th('rank', '#')}${th('name', 'City', 'hub-left')}${th('country', 'Country', 'hub-left')}${th('total', '⭐ Total')}${th('tags', 'Tags')}${th('nb', '🌐 Numbeo')}${th('econ', '💰 GDP')}${th('pop', '👥 Pop.')}${th('cuis', '🍽️ Cuisine')}${th('oth', 'Visitors &amp; rank')}${CT_CATS.map(c => th(c.id, c.short)).join('')}</tr></thead>
     <tbody>${rows.map(x => `<tr class="${x.r.visited ? 'hub-visited' : 'hub-planned'}" onclick="navigateToCity(${x.r.city.country_id},${x.r.city.id})">
       <td style="font-weight:800">${x.rank}</td><td class="hub-left" style="font-weight:700">${walkEsc(x.r.city.name)}</td>
       <td class="hub-left">${smallFlagImg(x.r.country.flag_emoji, x.r.country.name)}${walkEsc(x.r.country.name || '–')}</td>
       <td style="font-weight:800;color:#7c3aed">${ctFmt(x.s.total)}</td><td>${ctFmt(x.s.tagsPts - x.s.autoPts)}</td>
-      <td>${x.s.nb.score != null ? ctFmt(x.s.nb.score) : '<span class="hub-act-tot">–</span>'}</td><td>${x.s.econ.score != null ? ctFmt(x.s.econ.score) : '<span class="hub-act-tot">–</span>'}</td><td>${ctFmt(x.s.autoPts)}</td>
+      <td>${x.s.nb.score != null ? ctFmt(x.s.nb.score) : '<span class="hub-act-tot">–</span>'}</td><td>${x.s.econ.score != null ? ctFmt(x.s.econ.score) : '<span class="hub-act-tot">–</span>'}</td><td>${ctFmt(x.s.autoPop)}</td><td>${x.s.autoCuisine ? ctFmt(x.s.autoCuisine) : '<span class="hub-act-tot">–</span>'}</td><td>${x.s.autoOther ? ctFmt(x.s.autoOther) : '<span class="hub-act-tot">–</span>'}</td>
       ${x.s.cats.map(c => `<td>${c.total ? ctFmt(c.total) : '<span class="hub-act-tot">–</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
     <div style="font-size:12px;color:var(--muted);margin-top:8px">Ranked cities are the ones with at least one tag or one profile number. The Numbeo and GDP scores are relative: the best city of the database gets 1,000 and it changes as cities are added.</div>`;
 }
