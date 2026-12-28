@@ -2123,6 +2123,7 @@ const CP_SECTIONS = [
     { k: 'getting_there', l: 'Getting there', t: 'a' },
     { k: 'public_transport', l: 'Getting around', t: 'a' } ] },
   { id: 'food', title: '🍜 Food & culture', fields: [
+    { k: 'cuisines_count', l: 'Cuisines in the city', t: 'n', hint: 'number of different cuisines with 3+ restaurants (TripAdvisor / Google Maps cuisine filter) — gives automatic points', f: v => String(v) },
     { k: 'cuisine', l: 'Cuisine', t: 'a' },
     { k: 'signature_dishes', l: 'Signature dishes', t: 't' } ] },
   { id: 'story', title: '📜 Story', fields: [
@@ -2256,6 +2257,8 @@ const ECON_FIELDS = [
 const GFCI_TIERS = [[10, 600], [30, 400], [60, 250], [Infinity, 120]];   // position in the GFCI list -> points
 const GAWC = { 'Alpha++': 900, 'Alpha+': 750, 'Alpha': 600, 'Alpha-': 500, 'Beta+': 400, 'Beta': 300, 'Beta-': 250, 'Gamma+': 200, 'Gamma': 150, 'Gamma-': 100, 'Sufficiency': 50 };
 const CT_BONUS = [[0.8, 0.25], [0.5, 0.10]];   // share of the category's tags → bonus on the category points
+// Variety of cuisines: number of different cuisines with 3+ restaurants in the city
+const CUISINE_TIERS = [[50, 300, 'Global table'], [31, 150, 'Very diverse'], [16, 80, 'Diverse'], [6, 30, 'Some variety'], [0, 0, 'Limited']];
 const AUTO_TIERS = {
   pop:  { emoji: '👥', tiers: [[10e6, 800, '10M+ people'], [5e6, 500, '5M+ people'], [1e6, 300, '1M+ people'], [250e3, 100, '250k+ people'], [50e3, 20, '50k+ people']] },
   tour: { emoji: '🧳', tiers: [[20, 750, '20M+ visitors/yr'], [10, 500, '10M+ visitors/yr'], [5, 300, '5M+ visitors/yr'], [1, 150, '1M+ visitors/yr'], [0.1, 50, '100k+ visitors/yr']] }
@@ -2303,6 +2306,10 @@ function cityAutoTags(city) {
     if (t) out.push({ emoji: AUTO_TIERS[key].emoji, label: t[2], pts: t[1] });
   };
   pick('pop', pop); pick('tour', p.tourists_millions);
+  if (p.cuisines_count != null && p.cuisines_count !== '' && Number(p.cuisines_count) >= 0) {
+    const n = Number(p.cuisines_count), t = CUISINE_TIERS.find(x => n >= x[0]);
+    out.push({ emoji: '🍽️', label: t[2] + ' · ' + n + ' cuisines', pts: t[1] });
+  }
   if (p.gfci_rank != null && p.gfci_rank !== '' && Number(p.gfci_rank) > 0) out.push({ emoji: '💹', label: 'Financial centre · GFCI #' + p.gfci_rank, pts: GFCI_TIERS.find(t => Number(p.gfci_rank) <= t[0])[1] });
   if (p.gawc_rank && GAWC[p.gawc_rank] != null) out.push({ emoji: '🌐', label: 'Global city · GaWC ' + p.gawc_rank, pts: GAWC[p.gawc_rank] });
   return out;
