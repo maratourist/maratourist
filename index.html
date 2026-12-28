@@ -2129,8 +2129,6 @@ const CP_SECTIONS = [
     { k: 'climate', l: 'Climate', t: 't' },
     { k: 'best_time', l: 'Best time to visit', t: 't' } ] },
   { id: 'economy', title: '💰 Economy', fields: [
-    { k: 'gdp_billion_usd', l: 'GDP', t: 'n', hint: 'US$ billion', f: v => 'US$ ' + Number(v).toLocaleString('en-US') + ' B' },
-    { k: 'gdp_per_capita_usd', l: 'GDP per capita', t: 'n', hint: 'US$', f: v => 'US$ ' + Number(v).toLocaleString('en-US') },
     { k: 'avg_net_salary_brl', l: 'Average monthly net salary', t: 'n', hint: 'R$ (BRL), after tax — Numbeo', f: v => 'R$ ' + Number(v).toLocaleString('en-US') + ' / month' },
     { k: 'gawc_rank', l: 'Global city rank (GaWC)', t: 's', opts: ['Alpha++', 'Alpha+', 'Alpha', 'Alpha-', 'Beta+', 'Beta', 'Beta-', 'Gamma+', 'Gamma', 'Gamma-', 'Sufficiency'], hint: 'from the GaWC list; counts as automatic points' } ] },
   { id: 'travel', title: '✈️ Travel & transport', fields: [
@@ -2242,7 +2240,7 @@ function cpEventPanels(ev) {
 
 // ═══════════════════════════════════════════════════════════
 // CITY FEATURES (tags) + SCORE
-//  · each tag has points (editable) · category bonus · automatic tiers (population, tourists, GDP)
+//  · each tag has points (editable) · category bonus · automatic tiers (population, tourists, cuisines, GaWC)
 //  · Numbeo indices: relative points — the best city of the database = 1000, the others proportional
 // Tables: city_tag_defs (catalogue), city_tags (which city has which tag), city_profile (numbers)
 // ═══════════════════════════════════════════════════════════
@@ -2268,8 +2266,7 @@ const NB_FIELDS = [
 ];
 // Economic indices (from the city profile): the biggest city of the database = 1000 points, the others proportional
 const ECON_FIELDS = [
-  { k: 'gdp_billion_usd',    l: 'GDP',            w: 1 },
-  { k: 'gdp_per_capita_usd', l: 'GDP per capita', w: 1 }
+  { k: 'avg_net_salary_brl', l: 'Average net salary / month', w: 1 }
 ];
 const GAWC = { 'Alpha++': 900, 'Alpha+': 750, 'Alpha': 600, 'Alpha-': 500, 'Beta+': 400, 'Beta': 300, 'Beta-': 250, 'Gamma+': 200, 'Gamma': 150, 'Gamma-': 100, 'Sufficiency': 50 };
 const CT_BONUS = [[0.8, 0.25], [0.5, 0.10]];   // share of the category's tags → bonus on the category points
@@ -2463,16 +2460,16 @@ function cpScoreSection(city) {
       ${rk.rank ? `<div><div class="cm-score-big sm">#${rk.rank}</div><div class="cm-score-l">of ${rk.of} ranked cities</div></div>` : ''}
       <div><div class="cm-score-big sm">${ctFmt(s.tagsPts)}</div><div class="cm-score-l">tags + automatic</div></div>
       <div><div class="cm-score-big sm">${s.nb.score != null ? ctFmt(s.nb.score) : '–'}</div><div class="cm-score-l">Numbeo score (max 1,000)</div></div>
-      <div><div class="cm-score-big sm">${s.econ.score != null ? ctFmt(s.econ.score) : '–'}</div><div class="cm-score-l">GDP score (max 1,000)</div></div>
+      <div><div class="cm-score-big sm">${s.econ.score != null ? ctFmt(s.econ.score) : '–'}</div><div class="cm-score-l">Salary score (max 1,000)</div></div>
     </div>
     <div class="cm-score-grid">
       <div>${catRows}${autoRow}</div>
       <div class="cm-sc-nbbox"><div class="cm-card-title" style="margin-bottom:4px">🌐 Numbeo → points</div>
         <div class="cm-sc-nb head"><span>Index</span><span class="cm-sc-v">Value</span><span class="cm-sc-p">Points</span></div>${nbRows}
         <div class="cm-ev-more" style="padding-top:8px">Best city in the database = 1,000 points; the others are proportional. Pollution and traffic count inversely (100 − value). Safety counts double.</div>
-        <div class="cm-card-title" style="margin:14px 0 4px">💰 GDP → points</div>
+        <div class="cm-card-title" style="margin:14px 0 4px">💰 Salary → points</div>
         <div class="cm-sc-nb head"><span>Index</span><span class="cm-sc-v">Value</span><span class="cm-sc-p">Points</span></div>
-        ${s.econ.parts.length ? s.econ.parts.map(x => `<div class="cm-sc-nb"><span>${x.f.l}</span><span class="cm-sc-v">${x.f.k === 'gdp_billion_usd' ? x.v.toLocaleString('en-US') + ' B' : x.v.toLocaleString('en-US')}</span><span class="cm-sc-p">${ctFmt(x.pts)}</span></div>`).join('') : '<div class="cm-ev-empty">Fill GDP in “✏️ Edit city profile” → Economy.</div>'}</div>
+        ${s.econ.parts.length ? s.econ.parts.map(x => `<div class="cm-sc-nb"><span>${x.f.l}</span><span class="cm-sc-v">${'R$ ' + x.v.toLocaleString('en-US')}</span><span class="cm-sc-p">${ctFmt(x.pts)}</span></div>`).join('') : '<div class="cm-ev-empty">Fill the average net salary in “✏️ Edit city profile” → Economy.</div>'}</div>
     </div></div>`;
 }
 
@@ -2600,14 +2597,14 @@ async function renderCityRanking(area) {
   const th = (k, label, cls) => `<th class="${cls || ''}" style="cursor:pointer" onclick="setRankSort('${k}')">${label}${rankSort.key === k ? (rankSort.dir < 0 ? ' ▼' : ' ▲') : ''}</th>`;
   const catW = (100 - 4 - 12 - 10 - 6 - 5 - 6 - 5 - 6 - 5 - 6) / CT_CATS.length;
   area.innerHTML = `<div class="hub-table-wrap"><table class="hub-table"><colgroup><col style="width:4%"><col style="width:12%"><col style="width:10%"><col style="width:6%"><col style="width:5%"><col style="width:6%"><col style="width:5%"><col style="width:6%"><col style="width:5%"><col style="width:6%">${CT_CATS.map(() => `<col style="width:${catW}%">`).join('')}</colgroup>
-    <thead><tr>${th('rank', '#')}${th('name', 'City', 'hub-left')}${th('country', 'Country', 'hub-left')}${th('total', '⭐ Total')}${th('tags', 'Tags')}${th('nb', '🌐 Numbeo')}${th('econ', '💰 GDP')}${th('pop', '👥 Pop.')}${th('cuis', '🍽️ Cuisine')}${th('oth', 'Visitors &amp; rank')}${CT_CATS.map(c => th(c.id, c.short)).join('')}</tr></thead>
+    <thead><tr>${th('rank', '#')}${th('name', 'City', 'hub-left')}${th('country', 'Country', 'hub-left')}${th('total', '⭐ Total')}${th('tags', 'Tags')}${th('nb', '🌐 Numbeo')}${th('econ', '💰 Salary')}${th('pop', '👥 Pop.')}${th('cuis', '🍽️ Cuisine')}${th('oth', 'Visitors &amp; rank')}${CT_CATS.map(c => th(c.id, c.short)).join('')}</tr></thead>
     <tbody>${rows.map(x => `<tr class="${x.r.visited ? 'hub-visited' : 'hub-planned'}" onclick="navigateToCity(${x.r.city.country_id},${x.r.city.id})">
       <td style="font-weight:800">${x.rank}</td><td class="hub-left" style="font-weight:700">${walkEsc(x.r.city.name)}</td>
       <td class="hub-left">${smallFlagImg(x.r.country.flag_emoji, x.r.country.name)}${walkEsc(x.r.country.name || '–')}</td>
       <td style="font-weight:800;color:#7c3aed">${ctFmt(x.s.total)}</td><td>${ctFmt(x.s.tagsPts - x.s.autoPts)}</td>
       <td>${x.s.nb.score != null ? ctFmt(x.s.nb.score) : '<span class="hub-act-tot">–</span>'}</td><td>${x.s.econ.score != null ? ctFmt(x.s.econ.score) : '<span class="hub-act-tot">–</span>'}</td><td>${ctFmt(x.s.autoPop)}</td><td>${x.s.autoCuisine ? ctFmt(x.s.autoCuisine) : '<span class="hub-act-tot">–</span>'}</td><td>${x.s.autoOther ? ctFmt(x.s.autoOther) : '<span class="hub-act-tot">–</span>'}</td>
       ${x.s.cats.map(c => `<td>${c.total ? ctFmt(c.total) : '<span class="hub-act-tot">–</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
-    <div style="font-size:12px;color:var(--muted);margin-top:8px">Ranked cities are the ones with at least one tag or one profile number. The Numbeo and GDP scores are relative: the best city of the database gets 1,000 and it changes as cities are added.</div>`;
+    <div style="font-size:12px;color:var(--muted);margin-top:8px">Ranked cities are the ones with at least one tag or one profile number. The Numbeo and salary scores are relative: the best city of the database gets 1,000 and it changes as cities are added.</div>`;
 }
 
 CP_SECTIONS.push({ id: 'numbeo', title: '🌐 Numbeo indices', fields: NB_FIELDS.map(f => ({ k: f.k, l: f.l, t: 'n' })).concat([{ k: 'numbeo_year', l: 'Numbeo data year', t: 'n', f: v => String(v) }]) });
@@ -2620,13 +2617,12 @@ function cpKeyNumbers(city, p) {
   if (city.population) items.push(['👥', Number(city.population).toLocaleString('en-US'), 'Population']);
   if (cpHasVal(p.founded_year)) items.push(['📅', p.founded_year, 'Founded']);
   if (cpHasVal(p.area_km2)) items.push(['📐', Number(p.area_km2).toLocaleString('en-US') + ' km²', 'Area']);
-  if (cpHasVal(p.gdp_billion_usd)) items.push(['💰', 'US$ ' + Number(p.gdp_billion_usd).toLocaleString('en-US') + ' B', 'GDP']);
-  if (cpHasVal(p.gdp_per_capita_usd)) items.push(['💵', 'US$ ' + Number(p.gdp_per_capita_usd).toLocaleString('en-US'), 'GDP / capita']);
+  if (cpHasVal(p.avg_net_salary_brl)) items.push(['💵', 'R$ ' + Number(p.avg_net_salary_brl).toLocaleString('en-US'), 'Net salary / mo']);
   if (cpHasVal(p.airports)) items.push(['✈️', p.airports, 'Airports']);
   if (cpHasVal(p.tourists_millions)) items.push(['🧳', tourM(p.tourists_millions).toLocaleString('en-US') + ' M', 'Tourists / yr']);
   { const sc = cityScore(city).total; if (sc > 0) items.push(['⭐', ctFmt(sc), 'Score']); }
   if (cpHasVal(p.elevation_m)) items.push(['⛰️', Number(p.elevation_m).toLocaleString('en-US') + ' m', 'Elevation']);
-  if (!items.length) return '<div class="cm-numbers-empty admin-only">Add city numbers (GDP, airports, tourists…) with “✏️ Edit city profile” above.</div>';
+  if (!items.length) return '<div class="cm-numbers-empty admin-only">Add city numbers (salary, airports, tourists…) with “✏️ Edit city profile” above.</div>';
   return '<div class="cm-numbers">' + items.map(([i, v, l]) => `<div class="cm-num"><div class="cm-num-i">${i}</div><div class="cm-num-v">${walkEsc(v)}</div><div class="cm-num-l">${l}</div></div>`).join('') + '</div>';
 }
 
