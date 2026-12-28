@@ -2624,6 +2624,8 @@ function cpHasVal(v) { return v !== null && v !== undefined && v !== ''; }
 function cpKeyNumbers(city, p) {
   const items = [];   // [icon, value, label, isText]
   const tz = v => { const m = String(v).match(/UTC\s*\/?\s*(?:GMT)?\s*([+\-−]\s?\d{1,2}(?::\d{2})?)/i); return m ? 'UTC' + m[1].replace(/\s/g, '').replace('−', '-') : String(v); };
+  { const rk = cityRankInfo(city); if (rk.rank) items.push(['🏆', '#' + rk.rank, 'Rank of ' + rk.of]); }
+  { const sc = cityScore(city).total; if (sc > 0) items.push(['⭐', ctFmt(sc), 'Score']); }
   if (city.population) items.push(['👥', Number(city.population).toLocaleString('en-US'), 'Population']);
   if (cpHasVal(p.founded_year)) items.push(['📅', p.founded_year, 'Founded']);
   if (cpHasVal(p.area_km2)) items.push(['📐', Number(p.area_km2).toLocaleString('en-US') + ' km²', 'Area']);
@@ -2632,13 +2634,14 @@ function cpKeyNumbers(city, p) {
   if (cpHasVal(p.airports)) items.push(['✈️', p.airports, 'Airports']);
   if (cpHasVal(p.tourists_millions)) items.push(['🧳', tourM(p.tourists_millions).toLocaleString('en-US') + ' M', 'Tourists / yr']);
   if (cpHasVal(p.avg_net_salary_brl)) items.push(['💵', 'R$ ' + Math.round(Number(p.avg_net_salary_brl)).toLocaleString('en-US'), 'Net salary / mo']);
-  { const sc = cityScore(city).total; if (sc > 0) items.push(['⭐', ctFmt(sc), 'Score']); }
-  if (cpHasVal(p.languages)) items.push(['🗣️', p.languages, 'Languages', 1]);
   if (cpHasVal(p.currency)) items.push(['💱', p.currency, 'Currency', 1]);
   if (cpHasVal(p.climate)) items.push(['🌦️', p.climate, 'Climate', 1]);
+  if (cpHasVal(p.languages)) items.push(['🗣️', p.languages, 'Languages', 1]);
   if (cpHasVal(p.best_time)) items.push(['🗓️', p.best_time, 'Best time to visit', 1]);
   if (!items.length) return '<div class="cm-numbers-empty admin-only">Add city numbers (salary, airports, tourists…) with “✏️ Edit city profile” above.</div>';
-  return '<div class="cm-numbers">' + items.map(([i, v, l, txt]) => `<div class="cm-num${txt ? ' txt' : ''}" title="${walkEsc(v)}"><div class="cm-num-i">${i}</div><div class="cm-num-v">${walkEsc(v)}</div><div class="cm-num-l">${l}</div></div>`).join('') + '</div>';
+  const tile = ([i, v, l, txt]) => `<div class="cm-num${txt ? ' txt' : ''}" title="${walkEsc(v)}"><div class="cm-num-i">${i}</div><div class="cm-num-v">${walkEsc(v)}</div><div class="cm-num-l">${l}</div></div>`;
+  const nums = items.filter(x => !x[3]), txts = items.filter(x => x[3]);
+  return (nums.length ? `<div class="cm-numbers"${txts.length ? ' style="margin-bottom:10px"' : ''}>` + nums.map(tile).join('') + '</div>' : '') + (txts.length ? '<div class="cm-numbers">' + txts.map(tile).join('') + '</div>' : '');
 }
 
 
