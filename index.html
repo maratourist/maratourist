@@ -1165,8 +1165,8 @@
   .cm-sc-row:first-child{border-top:none;} .cm-sc-name{font-weight:700;} .cm-sc-have{color:var(--muted);font-variant-numeric:tabular-nums;text-align:right;}
   .cm-sc-bar{height:6px;background:var(--border);border-radius:99px;overflow:hidden;} .cm-sc-bar div{height:100%;background:#7c3aed;border-radius:99px;}
   .cm-sc-pts{font-weight:800;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;} .cm-sc-pts em,.cm-sc-nb em{font-style:normal;font-weight:600;font-size:11px;color:var(--muted);}
-  .cm-sc-nb{display:grid;grid-template-columns:1fr 60px 60px;gap:8px;padding:5px 0;border-top:1px solid var(--border);font-size:13px;}
-  .cm-sc-nb.head{font-size:10.5px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);border-top:none;} .cm-sc-v,.cm-sc-p{text-align:right;font-variant-numeric:tabular-nums;} .cm-sc-p{font-weight:800;}
+  .cm-sc-nb{display:grid;grid-template-columns:1fr minmax(60px,auto) 62px 56px;gap:8px;padding:5px 0;border-top:1px solid var(--border);font-size:13px;}
+  .cm-sc-nb.head{font-size:10.5px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);border-top:none;} .cm-sc-r{text-align:right;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums;} .cm-sc-nb.head .cm-sc-r{color:var(--muted);} .cm-sc-v,.cm-sc-p{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;} .cm-sc-p{font-weight:800;}
   .tm-row{display:grid;grid-template-columns:52px 1fr 130px 80px 34px;gap:6px 8px;margin-bottom:10px;align-items:center;} .tm-rule{grid-column:2 / 5;font-size:12px;color:var(--muted);} .tm-row.head{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;}
   .tr-row{padding:7px 0;border-top:1px solid var(--border);} .tr-name{font-weight:700;font-size:13px;} .tr-name small{color:var(--muted);font-weight:600;margin-left:6px;} .tr-rule{font-size:12.5px;color:var(--text);margin-top:2px;} .tr-rule em{color:var(--muted);}
   .tm-del{border:none;background:none;cursor:pointer;font-size:15px;opacity:.6;} .tm-del:hover{opacity:1;}
@@ -2305,6 +2305,14 @@ async function loadCityTags(force) {
   _nbMax = null;
   cityTagsLoaded = true;
 }
+// position of a city for one index among all cities that have it: "5 / 34"
+function ctItemRank(cityId, f) {
+  const mine = cityProfileMap[cityId] && cityProfileMap[cityId][f.k];
+  if (mine == null || mine === '') return '–';
+  const vals = Object.values(cityProfileMap).filter(p => p[f.k] != null && p[f.k] !== '').map(p => ctGood(f, p[f.k]));
+  const m = ctGood(f, mine);
+  return (1 + vals.filter(v => v > m).length) + ' / ' + vals.length;
+}
 const ctGood = (f, v) => f.inv ? Math.max(0, 100 - Number(v)) : Number(v);
 function nbMaxes() {
   if (_nbMax) return _nbMax;
@@ -2452,7 +2460,7 @@ function cpScoreSection(city) {
   const autoRow = autoLine('👥 Population', grpHas('pop'), s.autoPop, 800) + autoLine('🍽️ Cuisines', grpHas('cuisine'), s.autoCuisine, 300)
     + autoLine('🧳 Visitors', grpHas('tour'), s.autoTour, 750) + autoLine('🌐 Global city (GaWC)', grpHas('rank'), s.autoGawc, 900);
   const nbRows = s.nb.parts.length
-    ? s.nb.parts.map(x => `<div class="cm-sc-nb"><span>${x.f.l}${x.f.w > 1 ? ' <em>×' + x.f.w + '</em>' : ''}</span><span class="cm-sc-v">${x.v}</span><span class="cm-sc-p">${ctFmt(x.pts)}</span></div>`).join('')
+    ? s.nb.parts.map(x => `<div class="cm-sc-nb"><span>${x.f.l}${x.f.w > 1 ? ' <em>×' + x.f.w + '</em>' : ''}</span><span class="cm-sc-v">${x.v}</span><span class="cm-sc-r">${ctItemRank(city.id, x.f)}</span><span class="cm-sc-p">${ctFmt(x.pts)}</span></div>`).join('')
     : '<div class="cm-ev-empty">No Numbeo numbers yet.</div>';
   return `<div class="cm-score">
     <div class="cm-score-top">
@@ -2465,11 +2473,11 @@ function cpScoreSection(city) {
     <div class="cm-score-grid">
       <div>${catRows}${autoRow}</div>
       <div class="cm-sc-nbbox"><div class="cm-card-title" style="margin-bottom:4px">🌐 Numbeo → points</div>
-        <div class="cm-sc-nb head"><span>Index</span><span class="cm-sc-v">Value</span><span class="cm-sc-p">Points</span></div>${nbRows}
+        <div class="cm-sc-nb head"><span>Index</span><span class="cm-sc-v">Value</span><span class="cm-sc-r">Rank</span><span class="cm-sc-p">Points</span></div>${nbRows}
         <div class="cm-ev-more" style="padding-top:8px">Best city in the database = 1,000 points; the others are proportional. Pollution and traffic count inversely (100 − value). Safety counts double.</div>
         <div class="cm-card-title" style="margin:14px 0 4px">💰 Salary → points</div>
-        <div class="cm-sc-nb head"><span>Index</span><span class="cm-sc-v">Value</span><span class="cm-sc-p">Points</span></div>
-        ${s.econ.parts.length ? s.econ.parts.map(x => `<div class="cm-sc-nb"><span>${x.f.l}</span><span class="cm-sc-v">${'R$ ' + x.v.toLocaleString('en-US')}</span><span class="cm-sc-p">${ctFmt(x.pts)}</span></div>`).join('') : '<div class="cm-ev-empty">Fill the average net salary in “✏️ Edit city profile” → Economy.</div>'}</div>
+        <div class="cm-sc-nb head"><span>Index</span><span class="cm-sc-v">Value</span><span class="cm-sc-r">Rank</span><span class="cm-sc-p">Points</span></div>
+        ${s.econ.parts.length ? s.econ.parts.map(x => `<div class="cm-sc-nb"><span>${x.f.l}</span><span class="cm-sc-v">${'R$ ' + Math.round(x.v).toLocaleString('en-US')}</span><span class="cm-sc-r">${ctItemRank(city.id, x.f)}</span><span class="cm-sc-p">${ctFmt(x.pts)}</span></div>`).join('') : '<div class="cm-ev-empty">Fill the average net salary in “✏️ Edit city profile” → Economy.</div>'}</div>
     </div></div>`;
 }
 
