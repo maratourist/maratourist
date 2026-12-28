@@ -1174,6 +1174,11 @@
   .cm-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(390px,1fr));gap:14px;}
   .cm-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px 18px;box-shadow:var(--shadow);}
   .cm-card-title{font-size:14px;font-weight:800;margin-bottom:10px;}
+  .ct-big{font-size:22px;font-weight:800;line-height:1.1;} .ct-big small{font-size:12px;font-weight:600;color:var(--muted);}
+  .ct-pts{margin-left:auto;font-size:11px;font-weight:700;opacity:.75;}
+  .ct-leg{width:100%;border-collapse:collapse;font-size:11px;color:var(--muted);margin-top:12px;} .ct-leg th{text-align:left;font-weight:700;text-transform:uppercase;font-size:10px;letter-spacing:.3px;padding:2px 6px;}
+  .ct-leg td{padding:2px 6px;border-top:1px solid var(--border);} .ct-leg th:last-child,.ct-leg td:last-child{text-align:right;} .ct-leg tr.cur td{background:#f1ecfd;color:#6d28d9;font-weight:700;}
+  .ct-leg-note{font-size:10.5px;color:var(--muted);margin-top:8px;line-height:1.5;}
   .cm-fact{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--border);font-size:13px;}
   .cm-card-title + .cm-fact{border-top:none;} .cm-fact-l{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);}
   .cm-fact .cm-fact-l{align-self:center;} .cm-fact-v{font-weight:700;text-align:right;}
@@ -2364,11 +2369,47 @@ function cityRankInfo(city) {
 }
 const cityFeatureCount = city => ((cityTagMap[city.id] && cityTagMap[city.id].size) || 0) + cityAutoTags(city).length;
 
+// Legend table (small) with the row of this city highlighted
+function ctLegend(head, rows, cur) {
+  return `<table class="ct-leg"><thead><tr><th>${head[0]}</th><th>${head[1]}</th><th>pts</th></tr></thead><tbody>`
+    + rows.map((r, i) => `<tr class="${i === cur ? 'cur' : ''}"><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('') + '</tbody></table>';
+}
+// Automatic points, one panel each: Population · Cuisines · Visitors & rankings
+function ctAutoPanels(city, auto) {
+  const p = cityProfileMap[city.id] || {}, pop = city.population != null ? city.population : cityPopMap[city.id];
+  const admin = isAdmin();
+  const panel = (title, big, chipHtml, legend) => `<div class="cm-card"><div class="cm-card-title">${title}</div>${big ? `<div class="ct-big">${big}</div>` : ''}${chipHtml}${legend}</div>`;
+  const chip = a => `<div class="ct-chips" style="margin-top:6px"><span class="ct-chip on auto" title="+${a.pts} pts"><span>${a.emoji}</span><span class="ct-l">${walkEsc(a.label)}</span><span class="ct-pts">${a.pts}</span></span></div>`;
+  let out = '';
+  const popTag = auto.find(a => a.grp === 'pop');
+  if (popTag) {
+    const cur = POP_TIERS.findIndex(x => Number(pop) >= x[0]);
+    out += panel('👥 Population', Number(pop).toLocaleString('en-US') + ' <small>inhabitants</small>', chip(popTag),
+      ctLegend(['Inhabitants', 'Level'], POP_TIERS.map((t, i) => [POP_RANGES[i], POP_TIERS.length - i + '. ' + t[2], t[1]]), cur));
+  }
+  const cuTag = auto.find(a => a.grp === 'cuisine');
+  if (cuTag) {
+    const n = Number(p.cuisines_count), cur = CUISINE_TIERS.findIndex(x => n >= x[0]);
+    out += panel('🍽️ Cuisines', n + ' <small>cuisines with 3+ restaurants</small>', chip({ ...cuTag, label: CUISINE_TIERS[cur][2] + ' · level ' + (CUISINE_TIERS.length - cur) + '/' + CUISINE_TIERS.length }),
+      ctLegend(['Cuisines', 'Level'], CUISINE_TIERS.map((t, i) => [i === 0 ? '50+' : i === CUISINE_TIERS.length - 1 ? '0 – 5' : t[0] + ' – ' + (CUISINE_TIERS[i - 1][0] - 1), (CUISINE_TIERS.length - i) + '. ' + t[2], t[1]]), cur));
+  } else if (admin) {
+    out += panel('🍽️ Cuisines', '', '<div class="cm-ev-empty">Not filled in yet — add “Cuisines in the city” in ✏️ Edit city profile.</div>',
+      ctLegend(['Cuisines', 'Level'], CUISINE_TIERS.map((t, i) => [i === 0 ? '50+' : i === CUISINE_TIERS.length - 1 ? '0 – 5' : t[0] + ' – ' + (CUISINE_TIERS[i - 1][0] - 1), (CUISINE_TIERS.length - i) + '. ' + t[2], t[1]]), -1));
+  }
+  const other = auto.filter(a => a.grp === 'tour' || a.grp === 'rank');
+  if (other.length) {
+    const tCur = auto.some(a => a.grp === 'tour') ? AUTO_TIERS.tour.tiers.findIndex(x => Number(p.tourists_millions) >= x[0]) : -1;
+    const gawc = Object.keys(GAWC).map(k => k + ' ' + GAWC[k]).join(' · ');
+    out += panel('🧳 Visitors &amp; rankings', '', '<div class="ct-chips" style="margin-top:2px">' + other.map(a => `<span class="ct-chip on auto" title="+${a.pts} pts"><span>${a.emoji}</span><span class="ct-l">${walkEsc(a.label)}</span></span>`).join('') + '</div>',
+      ctLegend(['Visitors / yr', ''], AUTO_TIERS.tour.tiers.map(t => [t[2].replace(' visitors/yr', ''), '', t[1]]), tCur)
+      + `<div class="ct-leg-note">GFCI: ${GFCI_TIERS.map(t => (t[0] === Infinity ? 'other' : 'top ' + t[0]) + ' ' + t[1]).join(' · ')}<br>GaWC: ${gawc}</div>`);
+  }
+  return out;
+}
 function cpFeatureSection(city) {
   const admin = isAdmin(), have = cityTagMap[city.id] || new Set();
   const auto = cityAutoTags(city);
-  const autoChips = auto.length ? `<div class="cm-card" style="grid-column:1/-1"><div class="cm-card-title">📊 By the numbers <span class="ct-n">${auto.length}</span></div><div class="ct-chips">`
-    + auto.map(a => `<span class="ct-chip on auto" title="Automatic tier · +${a.pts} pts"><span>${a.emoji}</span><span class="ct-l">${walkEsc(a.label)}</span></span>`).join('') + '</div></div>' : '';
+  const autoChips = ctAutoPanels(city, auto);
   const cards = CT_CATS.map(cat => {
     const defs = cityTagDefs.filter(d => d.category === cat.id);
     const chip = d => {
@@ -2474,20 +2515,8 @@ async function submitNewTag() {
 }
 
 // Read-only list of the rule behind each tag, so the evaluation stays consistent
-function ctLegendHTML() {
-  const tbl = (title, head, rows) => `<div class="form-section-title">${title}</div><table class="hub-table" style="font-size:12.5px;margin-bottom:6px"><thead><tr><th class="hub-left">${head[0]}</th><th class="hub-left">${head[1]}</th><th>Points</th></tr></thead><tbody>`
-    + rows.map(r => `<tr><td class="hub-left">${r[0]}</td><td class="hub-left">${r[1]}</td><td style="font-weight:700">${r[2]}</td></tr>`).join('') + '</tbody></table>';
-  const pop = POP_TIERS.map((t, i) => [POP_RANGES[i], POP_TIERS.length - i + '. ' + t[2], t[1]]);
-  const cu = CUISINE_TIERS.map((t, i) => [i === 0 ? '50 or more' : i === CUISINE_TIERS.length - 1 ? '0 – 5' : (t[0] + ' – ' + (CUISINE_TIERS[i - 1][0] - 1)), t[2], t[1]]);
-  const tt = AUTO_TIERS.tour.tiers.map(t => [t[2], 'Visitors per year', t[1]]);
-  const gf = GFCI_TIERS.map((t, i) => [t[0] === Infinity ? 'Any other position' : 'Top ' + t[0], 'GFCI financial centre', t[1]]);
-  const gw = Object.keys(GAWC).map(k => [k, 'GaWC global city', GAWC[k]]);
-  return '<div class="form-section-title" style="font-size:15px">📊 By the numbers — automatic points</div>'
-    + tbl('👥 Population', ['Inhabitants', 'Level'], pop) + tbl('🍽️ Cuisines (3+ restaurants each)', ['Cuisines', 'Level'], cu)
-    + tbl('🧳 Visitors', ['Visitors', 'Measure'], tt) + tbl('💹 Rankings', ['Rank', 'List'], gf.concat(gw));
-}
 function openTagRules() {
-  const body = ctLegendHTML() + CT_CATS.map(cat => {
+  const body = CT_CATS.map(cat => {
     const defs = cityTagDefs.filter(d => d.category === cat.id);
     return `<div class="form-section-title">${cat.title}</div>` + (defs.map(d => `<div class="tr-row"><div class="tr-name">${d.emoji || '•'} ${walkEsc(d.label)} <small>${d.points || 0} pts</small></div><div class="tr-rule">${d.rule ? walkEsc(d.rule) : '<em>— no rule written yet —</em>'}</div></div>`).join('') || '<div class="cm-ev-empty">No tags</div>');
   }).join('');
