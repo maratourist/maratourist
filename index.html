@@ -2140,10 +2140,11 @@ const CP_SECTIONS = [
     { k: 'public_transport', l: 'Getting around', t: 'a' } ] },
   { id: 'food', title: '🍜 Food & culture', fields: [
     { k: 'cuisines_count', l: 'Cuisines in the city', t: 'n', hint: 'number of different cuisines with 3+ restaurants (TripAdvisor / Google Maps cuisine filter) — gives automatic points', f: v => String(v) },
-    { k: 'marathon_name', l: 'Largest marathon — name', t: 't', hint: 'the biggest official road marathon in the city (certified course, timed results)' },
-    { k: 'marathon_finishers', l: 'Largest marathon — finishers', t: 'n', hint: 'finishers of the latest edition (results page or Wikipedia) — gives automatic points', f: v => Number(v).toLocaleString('en-US') },
     { k: 'cuisine', l: 'Cuisine', t: 'a' },
     { k: 'signature_dishes', l: 'Signature dishes', t: 't' } ] },
+  { id: 'running', title: '🏃 Running / Marathons', fields: [
+    { k: 'marathon_name', l: 'Largest marathon — name', t: 't', hint: 'the biggest official road marathon in the city (certified course, timed results)' },
+    { k: 'marathon_finishers', l: 'Largest marathon — finishers', t: 'n', hint: 'finishers of the latest edition (results page or Wikipedia) — gives automatic points', f: v => Number(v).toLocaleString('en-US') } ] },
   { id: 'story', title: '📜 Story', fields: [
     { k: 'nickname', l: 'Tagline / nickname', t: 't' } ] }
 ];
