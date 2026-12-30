@@ -1981,7 +1981,9 @@ async function loadAllStats() {
         walk: walkDonePerCity[c.id] || 0, walkTotal: walkPerCity[c.id] || 0,
         visited: !!c.visited
       };
+      cityMetaMap[c.id] = { population: c.population, country_id: c.country_id };
     });
+    _nbMax = null;
 
     cities.forEach(c => {
       const cid = c.country_id;
@@ -2290,7 +2292,8 @@ const AUTO_TIERS = {
 let cityTagDefs = [], cityTagMap = {}, cityProfileMap = {}, cityPopMap = {}, cityTagsLoaded = false, _nbMax = null;
 const ctFmt = n => Math.round(n).toLocaleString('en-US');
 
-let countryEnglishMap = {};
+let countryEnglishMap = {}, cityMetaMap = {};
+const ctIsVisited = id => isCityVisited({ id });
 async function loadCityTags(force) {
   if (cityTagsLoaded && !force) return;
   const [d, m, pr, ce] = await Promise.all([
@@ -2320,7 +2323,7 @@ async function loadCityTags(force) {
 function ctItemRank(cityId, f) {
   const mine = cityProfileMap[cityId] && cityProfileMap[cityId][f.k];
   if (mine == null || mine === '') return '–';
-  const vals = Object.values(cityProfileMap).filter(p => p[f.k] != null && p[f.k] !== '').map(p => ctGood(f, p[f.k]));
+  const vals = Object.entries(cityProfileMap).filter(([id, p]) => ctIsVisited(Number(id)) && p[f.k] != null && p[f.k] !== '').map(([, p]) => ctGood(f, p[f.k]));
   const m = ctGood(f, mine);
   return (1 + vals.filter(v => v > m).length) + ' / ' + vals.length;
 }
@@ -2329,12 +2332,14 @@ function nbMaxes() {
   if (_nbMax) return _nbMax;
   _nbMax = {};
   NB_FIELDS.filter(f => !f.info).concat(ECON_FIELDS).forEach(f => {
-    _nbMax[f.k] = Math.max(0, ...Object.values(cityProfileMap).filter(p => p[f.k] != null && p[f.k] !== '').map(p => ctGood(f, p[f.k])));
+    _nbMax[f.k] = Math.max(0, ...Object.entries(cityProfileMap).filter(([id, p]) => ctIsVisited(Number(id)) && p[f.k] != null && p[f.k] !== '').map(([, p]) => ctGood(f, p[f.k])));
   });
   return _nbMax;
 }
 function cityAutoTags(city) {
-  const p = cityProfileMap[city.id] || {}, pop = city.population != null ? city.population : cityPopMap[city.id];
+  const meta = cityMetaMap[city.id] || {};
+  if (city.country_id == null) city = { ...city, country_id: meta.country_id };
+  const p = cityProfileMap[city.id] || {}, pop = city.population != null ? city.population : (cityPopMap[city.id] != null ? cityPopMap[city.id] : meta.population);
   const out = [];
   const pick = (key, v) => {
     if (v == null || v === '') return;
@@ -2391,13 +2396,12 @@ function cityScore(city) {
   const autoGrp = g => auto.filter(a => a.grp === g).reduce((n, a) => n + a.pts, 0);
   return { cats, auto, autoPts, autoPop: autoGrp('pop'), autoCuisine: autoGrp('cuisine'), autoTour: autoGrp('tour'), autoGawc: autoGrp('rank'), autoMarathon: autoGrp('marathon'), autoEnglish: autoGrp('english'), autoOther: autoGrp('tour') + autoGrp('rank') + autoGrp('marathon') + autoGrp('english'), nb, econ, tagsPts, nbPts: nb.score || 0, econPts: econ.score || 0, total: Math.round(tagsPts + (nb.score || 0) + (econ.score || 0)) };
 }
-// Cities that have any tag or any profile number are "ranked"
-function ctRankedIds() {
-  return [...new Set(Object.keys(cityTagMap).filter(k => cityTagMap[k].size).concat(Object.keys(cityProfileMap)))].map(Number);
-}
+// Only visited cities are scored and ranked
+function ctRankedIds() { return Object.keys(cityStats).map(Number).filter(ctIsVisited); }
+const ctScoreOf = id => cityScore({ id, ...(cityMetaMap[id] || {}), population: cityPopMap[id] != null ? cityPopMap[id] : (cityMetaMap[id] || {}).population });
 function cityRankInfo(city) {
   const ids = ctRankedIds();
-  const list = ids.map(id => ({ id, t: cityScore({ id, population: cityPopMap[id] }).total })).sort((a, b) => b.t - a.t);
+  const list = ids.map(id => ({ id, t: ctScoreOf(id).total })).sort((a, b) => b.t - a.t);
   const i = list.findIndex(x => x.id === city.id);
   return { rank: i >= 0 ? i + 1 : null, of: list.length };
 }
@@ -2475,6 +2479,7 @@ function cpFeatureSection(city) {
 }
 
 function cpScoreSection(city) {
+  if (!ctIsVisited(city.id)) return '<div class="cm-numbers-empty">Scores are only given to visited cities — mark this city as visited to see its points and ranking.</div>';
   const s = cityScore(city), rk = cityRankInfo(city);
   if (s.total <= 0) return '<div class="cm-numbers-empty">No score yet — tag what the city has and add the Numbeo indices in “✏️ Edit city profile”.</div>';
   const catRows = s.cats.map(c => `<div class="cm-sc-row"><span class="cm-sc-name">${c.title}</span><span class="cm-sc-have">${c.have}/${c.count}</span>
@@ -2626,7 +2631,7 @@ async function renderCityRanking(area) {
     : k === 'rank' ? x.rank : k === 'total' ? x.s.total : k === 'tags' ? x.s.tagsPts : k === 'nb' ? x.s.nbPts
     : k === 'pop' ? x.s.autoPop : k === 'cuis' ? x.s.autoCuisine : k === 'oth' ? x.s.autoOther : k === 'econ' ? x.s.econPts : (x.s.cats.find(c => c.id === k) || { total: 0 }).total;
   rows.sort((a, b) => { const va = val(a, rankSort.key), vb = val(b, rankSort.key); return (va < vb ? -1 : va > vb ? 1 : 0) * rankSort.dir || a.rank - b.rank; });
-  if (!rows.length) { area.innerHTML = '<div class="empty-state"><div class="es-icon">🏆</div><div class="es-text">No ranked cities yet — open a city, tag what it has and add the Numbeo indices.</div></div>'; return; }
+  if (!rows.length) { area.innerHTML = '<div class="empty-state"><div class="es-icon">🏆</div><div class="es-text">No visited cities with a score yet — mark a city as visited, tag what it has and add the Numbeo indices.</div></div>'; return; }
   const th = (k, label, cls) => `<th class="${cls || ''}" style="cursor:pointer" onclick="setRankSort('${k}')">${label}${rankSort.key === k ? (rankSort.dir < 0 ? ' ▼' : ' ▲') : ''}</th>`;
   const catW = (100 - 4 - 12 - 10 - 6 - 5 - 6 - 5 - 6 - 5 - 6) / CT_CATS.length;
   area.innerHTML = `<div class="hub-table-wrap"><table class="hub-table"><colgroup><col style="width:4%"><col style="width:12%"><col style="width:10%"><col style="width:6%"><col style="width:5%"><col style="width:6%"><col style="width:5%"><col style="width:6%"><col style="width:5%"><col style="width:6%">${CT_CATS.map(() => `<col style="width:${catW}%">`).join('')}</colgroup>
@@ -2637,7 +2642,7 @@ async function renderCityRanking(area) {
       <td style="font-weight:800;color:#7c3aed">${ctFmt(x.s.total)}</td><td>${ctFmt(x.s.tagsPts - x.s.autoPts)}</td>
       <td>${x.s.nb.score != null ? ctFmt(x.s.nb.score) : '<span class="hub-act-tot">–</span>'}</td><td>${x.s.econ.score != null ? ctFmt(x.s.econ.score) : '<span class="hub-act-tot">–</span>'}</td><td>${ctFmt(x.s.autoPop)}</td><td>${x.s.autoCuisine ? ctFmt(x.s.autoCuisine) : '<span class="hub-act-tot">–</span>'}</td><td>${x.s.autoOther ? ctFmt(x.s.autoOther) : '<span class="hub-act-tot">–</span>'}</td>
       ${x.s.cats.map(c => `<td>${c.total ? ctFmt(c.total) : '<span class="hub-act-tot">–</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
-    <div style="font-size:12px;color:var(--muted);margin-top:8px">Ranked cities are the ones with at least one tag or one profile number. The Numbeo and salary scores are relative: the best city of the database gets 1,000 and it changes as cities are added.</div>`;
+    <div style="font-size:12px;color:var(--muted);margin-top:8px">Only visited cities are scored and ranked (the main Cities table is sorted by this ranking). The Numbeo and salary scores are relative: the best visited city gets 1,000 and it changes as cities are added.</div>`;
 }
 
 CP_SECTIONS.push({ id: 'numbeo', title: '🌐 Numbeo indices', fields: NB_FIELDS.map(f => ({ k: f.k, l: f.l, t: 'n' })).concat([{ k: 'numbeo_year', l: 'Numbeo data year', t: 'n', f: v => String(v) }]) });
@@ -2649,7 +2654,7 @@ function cpKeyNumbers(city, p) {
   const items = [];   // [icon, value, label, isText]
   const tz = v => { const m = String(v).match(/UTC\s*\/?\s*(?:GMT)?\s*([+\-−]\s?\d{1,2}(?::\d{2})?)/i); return m ? 'UTC' + m[1].replace(/\s/g, '').replace('−', '-') : String(v); };
   { const rk = cityRankInfo(city); if (rk.rank) items.push(['🏆', '#' + rk.rank, 'Rank of ' + rk.of]); }
-  { const sc = cityScore(city).total; if (sc > 0) items.push(['⭐', ctFmt(sc), 'Score']); }
+  { const sc = ctIsVisited(city.id) ? cityScore(city).total : 0; if (sc > 0) items.push(['⭐', ctFmt(sc), 'Score']); }
   if (city.population) items.push(['👥', Number(city.population).toLocaleString('en-US'), 'Population']);
   if (cpHasVal(p.founded_year)) items.push(['📅', p.founded_year, 'Founded']);
   if (cpHasVal(p.area_km2)) items.push(['📐', Number(p.area_km2).toLocaleString('en-US') + ' km²', 'Area']);
@@ -5479,7 +5484,7 @@ function applyCountryFilters() {
 
 // ───────── CITIES ─────────
 async function renderCitiesTab(content) {
-  content.innerHTML = hubSubTabs('cities', [['all', '📋 All Cities'], ['map', '🗺️ City Map'], ['ranking', '🏆 Ranking']]);
+  content.innerHTML = hubSubTabs('cities', [['all', '📋 All Cities'], ['map', '🗺️ City Map'], ['ranking', '📊 Score breakdown']]);
   await loadRegionsAndCountries();
   await loadAllStats();
   await loadHubCities();
@@ -5501,8 +5506,9 @@ async function loadHubCities() {
     const reg = (regionsCache || []).find(g => g.id === country.region);
     const visited = isCityVisited(city);
     // A registered city that is not visited yet is always "planned" (the wish list), even with no event in it
-    return { city, cs, country, visited, pending: visited ? hubPending(cs) : Math.max(1, hubPending(cs)), continent: reg ? reg.name : '', feat: cityScore(city).total };
+    return { city, cs, country, visited, pending: visited ? hubPending(cs) : Math.max(1, hubPending(cs)), continent: reg ? reg.name : '', feat: visited ? cityScore(city).total : 0 };
   });
+  hubCityRows.filter(r => r.visited).sort((a, b) => b.feat - a.feat).forEach((r, i) => { r.rank = i + 1; });
   window._allCitiesData = out;   // used by the Cards view
 }
 
@@ -5565,26 +5571,30 @@ function applyCityFilters() {
       case 'continent': return r.continent ? r.continent.toLowerCase() : null;
       case 'pop': return r.city.population != null ? Number(r.city.population) : null;
       case 'status': return hubStatusRank(r.visited, r.pending);
-      case 'feat': return r.feat || 0;
+      case 'feat': return r.visited ? r.feat || 0 : null;
+      case 'rank': return r.rank != null ? r.rank : null;
     }
     const a = HUB_ACTIVITIES.find(x => x.key === key);
     return a ? (r.cs[a.done] || 0) : null;
   };
-  const sorted = hubSortRows(rows, 'cities', val, cityDefaultCmp);
+  const rankCmp = (a, b) => (a.visited && b.visited) ? ((a.rank - b.rank) || cityDefaultCmp(a, b)) : (a.visited ? -1 : b.visited ? 1 : cityDefaultCmp(a, b));
+  const sorted = hubSortRows(rows, 'cities', val, rankCmp);
   const shown = sorted.slice(0, 600);   // keep the page light; filters narrow it down
-  const body = shown.map(({ city, cs, country, visited, pending, continent, feat }) => `<tr class="${visited ? 'hub-visited' : pending > 0 ? 'hub-planned' : 'hub-none'}" onclick="navigateToCity(${city.country_id},${city.id})">
+  const body = shown.map(({ city, cs, country, visited, pending, continent, feat, rank }) => `<tr class="${visited ? 'hub-visited' : pending > 0 ? 'hub-planned' : 'hub-none'}" onclick="navigateToCity(${city.country_id},${city.id})">
+      <td style="font-weight:800">${rank != null ? rank : '<span class="hub-act-tot">–</span>'}</td>
+      <td><span class="hub-act">${visited && feat ? `<span style="color:#7c3aed;font-weight:800">${ctFmt(feat)}</span>` : '<span class="hub-act-tot">–</span>'}</span></td>
       <td class="hub-left" style="font-weight:700">${walkEsc(city.name)}</td>
       <td>${walkEsc(city.state || '–')}</td>
       <td class="hub-left">${smallFlagImg(country.flag_emoji, country.name)}${walkEsc(country.name || '–')}</td>
       <td style="white-space:nowrap">${walkEsc(continent || '–')}</td>
       <td>${city.population ? Number(city.population).toLocaleString('en-US') : '–'}</td>
       <td>${hubStatusTag(visited, pending)}</td>
-      <td><span class="hub-act">${feat ? `<span style="color:#7c3aed">${ctFmt(feat)}</span>` : '<span class="hub-act-tot">–</span>'}</span></td>
       ${HUB_ACTIVITIES.map(a => `<td>${hubActCell(cs, a)}</td>`).join('')}</tr>`).join('');
-  el.innerHTML = '<div class="hub-table-wrap"><table class="hub-table">' + hubCols([11.5, 6, 10.5, 7.5, 8, 6.5, 7], 4) + '<thead><tr>'
+  el.innerHTML = '<div class="hub-table-wrap"><table class="hub-table">' + hubCols([4.5, 6.5, 10.5, 5.5, 9.5, 8.5, 8.5, 6.5], 4) + '<thead><tr>'
+    + hubTh('cities', 'rank', '🏆<span style="display:block;font-size:11px">Rank</span>')
+    + hubTh('cities', 'feat', '<span style="display:block;font-size:14px;line-height:1.2" title="City score: tags + automatic tiers + Numbeo + salary (visited cities only)">⭐</span>Score', '', 'desc')
     + hubTh('cities', 'name', 'City', 'hub-left') + hubTh('cities', 'state', 'State') + hubTh('cities', 'country', 'Country', 'hub-left') + hubTh('cities', 'continent', 'Continent')
     + hubTh('cities', 'pop', 'Population', '', 'desc') + hubTh('cities', 'status', 'Status', '', 'desc')
-    + hubTh('cities', 'feat', '<span style="display:block;font-size:14px;line-height:1.2" title="City score: tags + automatic tiers + Numbeo">⭐</span>Score', '', 'desc')
     + HUB_ACTIVITIES.map(a => hubTh('cities', a.key, '<span style="display:block;font-size:14px;line-height:1.2" title="' + a.label + '">' + a.icon + '</span>' + (a.short || a.label), '', 'desc')).join('')
     + '</tr></thead><tbody>' + body + '</tbody></table></div>'
     + (sorted.length > shown.length ? `<div style="text-align:center;font-size:12px;color:var(--muted);margin-top:8px;">Showing the first ${shown.length} of ${sorted.length} cities — use the filters to narrow it down.</div>` : '');
