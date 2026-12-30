@@ -5146,6 +5146,65 @@ function hubActCell(cs, a) {
   const col = d > 0 ? (d === t ? 'var(--green)' : 'var(--text)') : '#8b5cf6';
   return '<span class="hub-act"><span style="color:' + col + '">' + d + '</span><span class="hub-act-sep">/</span><span class="hub-act-tot">' + t + '</span></span>';
 }
+// ── Country economy: GDP (US$ billion) and GDP per capita (US$) — stored on the countries table
+function hubGdp(b) {
+  if (b == null || b === '' || isNaN(Number(b))) return '<span style="color:var(--muted)">–</span>';
+  b = Number(b);
+  return 'US$ ' + (b >= 1000 ? (b / 1000).toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' T' : b.toLocaleString('en-US', { maximumFractionDigits: b < 10 ? 1 : 0 }) + ' B');
+}
+function hubGdpPc(v) {
+  if (v == null || v === '' || isNaN(Number(v))) return '<span style="color:var(--muted)">–</span>';
+  return 'US$ ' + Math.round(Number(v)).toLocaleString('en-US');
+}
+function openCountryEconomy(id) {
+  const c = (countriesCache || []).find(x => x.id === id); if (!c) return;
+  showModal(`<div class="modal-header"><div class="modal-title">💰 ${walkEsc(c.name)} — economy</div><button class="modal-close" onclick="closeModal()">×</button></div>
+    <div class="modal-body"><div id="ce-err"></div>
+      <div class="form-group"><label class="form-label">GDP <span class="optional">(US$ billion — e.g. 1700 for 1.7 trillion)</span></label><input class="form-input" id="ce-gdp" type="number" step="any" value="${c.gdp_billion_usd ?? ''}"></div>
+      <div class="form-group"><label class="form-label">GDP per capita <span class="optional">(US$)</span></label><input class="form-input" id="ce-pc" type="number" step="any" value="${c.gdp_per_capita_usd ?? ''}"></div>
+      <div class="form-group"><label class="form-label">Year of the data <span class="optional">(optional)</span></label><input class="form-input" id="ce-year" type="number" value="${c.gdp_year ?? ''}"></div></div>
+    <div class="modal-footer"><button class="btn-cancel" onclick="closeModal()">Cancel</button><button class="btn-primary" onclick="saveCountryEconomy(${id})">Save</button></div>`);
+}
+async function saveCountryEconomy(id) {
+  const n = k => { const v = document.getElementById(k).value; return v === '' ? null : Number(v); };
+  const row = { gdp_billion_usd: n('ce-gdp'), gdp_per_capita_usd: n('ce-pc'), gdp_year: n('ce-year') };
+  const { error } = await sb.from('countries').update(row).eq('id', id);
+  if (error) { document.getElementById('ce-err').innerHTML = `<div class="form-error">${walkEsc(error.message)}${/gdp_/.test(error.message) ? ' — run countries_gdp.sql in the Supabase SQL Editor first.' : ''}</div>`; return; }
+  Object.assign((countriesCache || []).find(x => x.id === id) || {}, row);
+  closeModal(); applyCountryFilters();
+}
+// World Bank open data (no key): fills only the countries that still have no GDP
+async function fillCountriesGdpFromWorldBank() {
+  const btn = document.getElementById('ctry-wb-btn'), msg = document.getElementById('ctry-wb-msg');
+  btn.disabled = true; msg.textContent = 'Fetching World Bank data…';
+  try {
+    const get = async ind => {
+      const r = await fetch(`https://api.worldbank.org/v2/country/all/indicator/${ind}?format=json&per_page=400&mrnev=1`);
+      const j = await r.json(); const m = {};
+      (j[1] || []).forEach(x => { if (x.value != null && x.country && x.country.id) m[x.country.id.toUpperCase()] = { v: x.value, y: Number(x.date) }; });
+      return m;
+    };
+    const [gdp, pc] = await Promise.all([get('NY.GDP.MKTP.CD'), get('NY.GDP.PCAP.CD')]);
+    const todo = [];
+    (countriesCache || []).forEach(c => {
+      const iso = (flagISO(c.flag_emoji, c.name) || '').toUpperCase(); if (!iso) return;
+      const row = {};
+      if (c.gdp_billion_usd == null && gdp[iso]) { row.gdp_billion_usd = Math.round(gdp[iso].v / 1e7) / 100; row.gdp_year = gdp[iso].y; }
+      if (c.gdp_per_capita_usd == null && pc[iso]) { row.gdp_per_capita_usd = Math.round(pc[iso].v); if (!row.gdp_year) row.gdp_year = pc[iso].y; }
+      if (Object.keys(row).length) todo.push([c, row]);
+    });
+    let done = 0, fail = null;
+    for (let i = 0; i < todo.length; i += 10) {
+      await Promise.all(todo.slice(i, i + 10).map(async ([c, row]) => {
+        const { error } = await sb.from('countries').update(row).eq('id', c.id);
+        if (error) fail = error; else { Object.assign(c, row); done++; }
+      }));
+    }
+    msg.innerHTML = fail ? `<span style="color:#c0392b">${walkEsc(fail.message)}${/gdp_/.test(fail.message) ? ' — run countries_gdp.sql first.' : ''}</span>` : `✓ ${done} countries filled. Territories without an ISO flag (e.g. England, Scotland) stay empty.`;
+    applyCountryFilters();
+  } catch (e) { msg.innerHTML = `<span style="color:#c0392b">Could not reach the World Bank: ${walkEsc(e.message || e)}</span>`; }
+  btn.disabled = false;
+}
 // Country population is stored in millions; shown as a full number (e.g. 216,000,000)
 function hubPopM(m) {
   if (m == null || m === '' || isNaN(Number(m))) return '<span style="color:var(--muted)">–</span>';
@@ -5327,7 +5386,8 @@ function renderCountryFilters() {
   el.innerHTML = hubSearch('countries', f.q)
     + hubSelect("updateHubFilter('countries','continent',this.value)", 'All Continents', conts, f.continent)
     + hubSelect("updateHubFilter('countries','status',this.value)", 'All Statuses', [{ v: 'visited', l: '✓ Visited' }, { v: 'planned', l: '💜 Planned' }, { v: 'none', l: 'Not yet' }], f.status)
-    + ((f.continent || f.status || f.q) ? `<button class="btn-cancel" style="padding:8px 14px" onclick="clearHubFilters('countries')">Clear filters</button>` : '');
+    + ((f.continent || f.status || f.q) ? `<button class="btn-cancel" style="padding:8px 14px" onclick="clearHubFilters('countries')">Clear filters</button>` : '')
+    + `<span class="admin-only" style="display:inline-flex;align-items:center;gap:8px"><button class="btn-cancel" id="ctry-wb-btn" style="padding:8px 14px" onclick="fillCountriesGdpFromWorldBank()" title="Fills only countries without GDP, using World Bank open data">✨ Fill GDP from World Bank</button><span id="ctry-wb-msg" style="font-size:12px;color:var(--muted)"></span></span>`;
 }
 const ctryDefaultCmp = (a, b) => hubDefaultCmp(a, b, a.c.population_millions, b.c.population_millions, a.c.name, b.c.name);
 const cityDefaultCmp = (a, b) => hubDefaultCmp(a, b, a.city.population, b.city.population, a.city.name, b.city.name);
@@ -5364,6 +5424,8 @@ function applyCountryFilters() {
       case 'continent': return r.continent ? r.continent.toLowerCase() : null;
       case 'capital': return r.c.capital ? r.c.capital.toLowerCase() : null;
       case 'pop': return r.c.population_millions != null ? Number(r.c.population_millions) : null;
+      case 'gdp': return r.c.gdp_billion_usd != null ? Number(r.c.gdp_billion_usd) : null;
+      case 'gdppc': return r.c.gdp_per_capita_usd != null ? Number(r.c.gdp_per_capita_usd) : null;
       case 'status': return hubStatusRank(r.visited, r.pending);
       case 'cities': return (r.cs.citiesVisited || 0);
     }
@@ -5376,12 +5438,14 @@ function applyCountryFilters() {
       <td style="white-space:nowrap">${walkEsc(continent || '–')}</td>
       <td style="white-space:nowrap">${walkEsc(c.capital || '–')}</td>
       <td>${hubPopM(c.population_millions)}</td>
+      <td style="white-space:nowrap">${hubGdp(c.gdp_billion_usd)}<button class="admin-only" title="Edit GDP" onclick="event.stopPropagation();openCountryEconomy(${c.id})" style="border:none;background:none;cursor:pointer;font-size:11px;padding:0 0 0 4px;">✏️</button></td>
+      <td style="white-space:nowrap">${hubGdpPc(c.gdp_per_capita_usd)}</td>
       <td>${hubStatusTag(visited, pending)}</td>
       <td>${cs.cities > 0 ? `<span class="hub-act"><span style="color:${(cs.citiesVisited || 0) > 0 ? 'var(--text)' : '#8b5cf6'}">${cs.citiesVisited || 0}</span><span class="hub-act-sep">/</span><span class="hub-act-tot">${cs.cities}</span></span>` : '<span style="color:var(--muted)">–</span>'}</td>
       ${HUB_ACTIVITIES.map(a => `<td>${hubActCell(cs, a)}</td>`).join('')}</tr>`).join('');
-  el.innerHTML = '<div class="hub-table-wrap"><table class="hub-table">' + hubCols([12, 8.5, 9, 9, 7], 5) + '<thead><tr>'
+  el.innerHTML = '<div class="hub-table-wrap"><table class="hub-table">' + hubCols([11, 7.5, 8, 8.5, 8.5, 8.5, 6.5], 5) + '<thead><tr>'
     + hubTh('countries', 'name', 'Country', 'hub-left') + hubTh('countries', 'continent', 'Continent')
-    + hubTh('countries', 'capital', 'Capital') + hubTh('countries', 'pop', 'Population', '', 'desc')
+    + hubTh('countries', 'capital', 'Capital') + hubTh('countries', 'pop', 'Population', '', 'desc') + hubTh('countries', 'gdp', 'GDP', '', 'desc') + hubTh('countries', 'gdppc', 'GDP / capita', '', 'desc')
     + hubTh('countries', 'status', 'Status', '', 'desc') + hubTh('countries', 'cities', '🏙️ Cities', '', 'desc')
     + HUB_ACTIVITIES.map(a => hubTh('countries', a.key, '<span style="display:block;font-size:14px;line-height:1.2" title="' + a.label + '">' + a.icon + '</span>' + (a.short || a.label), '', 'desc')).join('')
     + '</tr></thead><tbody>' + body + '</tbody></table></div>';
@@ -6543,7 +6607,7 @@ async function render() {
     main.innerHTML = '<div class="back-btn" onclick="go(\'region\',\'' + state.region + '\')">‹ Back to ' + region.name + '</div>'
       + '<div class="page-header">'
       + '<div class="page-title">' + countryFlagImg(country.flag_emoji, country.name) + ' ' + country.name + '</div>'
-      + '<div class="page-subtitle">Capital: ' + (country.capital || '—') + ' · ' + cities.length + ' ' + (cities.length === 1 ? 'city' : 'cities') + ' logged</div>'
+      + '<div class="page-subtitle">Capital: ' + (country.capital || '—') + ' · ' + cities.length + ' ' + (cities.length === 1 ? 'city' : 'cities') + ' logged' + (country.gdp_billion_usd != null ? ' · GDP ' + hubGdp(country.gdp_billion_usd).replace(/<[^>]*>/g, '') : '') + (country.gdp_per_capita_usd != null ? ' · ' + hubGdpPc(country.gdp_per_capita_usd).replace(/<[^>]*>/g, '') + ' per capita' : '') + '</div>'
       + '</div>'
       + '<div class="action-btn-row admin-only">'
       + '<button class="action-btn" onclick="openCityForm(' + country.id + ')">+ Add City</button>'
