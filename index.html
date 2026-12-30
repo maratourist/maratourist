@@ -1181,7 +1181,7 @@
   .cm-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px 18px;box-shadow:var(--shadow);}
   .cm-card-title{font-size:14px;font-weight:800;margin-bottom:10px;}
   .ct-auto-wrap{container-type:inline-size;} .ct-auto-row{display:grid;grid-template-columns:1fr;gap:14px;margin-bottom:14px;}
-  @container (min-width:640px){.ct-auto-row{grid-template-columns:repeat(2,minmax(0,1fr));}} @container (min-width:1150px){.ct-auto-row{grid-template-columns:repeat(4,minmax(0,1fr));}}
+  @container (min-width:640px){.ct-auto-row{grid-template-columns:repeat(2,minmax(0,1fr));}} @container (min-width:900px){.ct-auto-row{grid-template-columns:repeat(3,minmax(0,1fr));}}
   .ct-pillrow{display:flex;gap:8px;margin-top:10px;min-height:44px;align-items:center;flex-wrap:nowrap;}
   .ct-pill{display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border-radius:24px;background:#f1ecfd;border:1px solid #c4b0f5;color:#6d28d9;font-size:14px;font-weight:700;white-space:nowrap;min-width:0;}
   .ct-pill .ct-pl{overflow:hidden;text-overflow:ellipsis;} .ct-pill .ct-pp{background:#fff;border-radius:12px;padding:2px 8px;font-size:12.5px;}
@@ -2140,6 +2140,8 @@ const CP_SECTIONS = [
     { k: 'public_transport', l: 'Getting around', t: 'a' } ] },
   { id: 'food', title: '🍜 Food & culture', fields: [
     { k: 'cuisines_count', l: 'Cuisines in the city', t: 'n', hint: 'number of different cuisines with 3+ restaurants (TripAdvisor / Google Maps cuisine filter) — gives automatic points', f: v => String(v) },
+    { k: 'marathon_name', l: 'Largest marathon — name', t: 't', hint: 'the biggest official road marathon in the city (certified course, timed results)' },
+    { k: 'marathon_finishers', l: 'Largest marathon — finishers', t: 'n', hint: 'finishers of the latest edition (results page or Wikipedia) — gives automatic points', f: v => Number(v).toLocaleString('en-US') },
     { k: 'cuisine', l: 'Cuisine', t: 'a' },
     { k: 'signature_dishes', l: 'Signature dishes', t: 't' } ] },
   { id: 'story', title: '📜 Story', fields: [
@@ -2277,6 +2279,8 @@ const POP_TIERS = [[10e6 + 1, 800, 'Megalopolis'], [5e6 + 1, 500, 'Metropolis'],
 const POP_RANGES = ['10M+', '5M – 10M', '1M – 5M', '250k – 1M', '50k – 250k', '5k – 50k', 'up to 5k'];
 // Visitors are stored in millions; if a full number (e.g. 11000000) is typed, convert it
 const tourM = v => { const n = Number(v); return n >= 1000 ? n / 1e6 : n; };
+const MARATHON_TIERS = [[30000, 400, 'Diamond'], [10000, 250, 'Platinum'], [2000, 150, 'Gold'], [500, 60, 'Silver'], [1, 20, 'Bronze']];
+const MARATHON_RANGES = ['30,000+', '10,000 – 29,999', '2,000 – 9,999', '500 – 1,999', '1 – 499'];
 const CUISINE_TIERS = [[50, 300, 'Global table'], [31, 150, 'Very diverse'], [16, 80, 'Diverse'], [6, 30, 'Some variety'], [0, 0, 'Limited']];
 const AUTO_TIERS = {
   tour: { emoji: '🧳', tiers: [[20, 750, '20M+ visitors/yr'], [10, 500, '10M+ visitors/yr'], [5, 300, '5M+ visitors/yr'], [1, 150, '1M+ visitors/yr'], [0.1, 50, '100k+ visitors/yr']] }
@@ -2340,6 +2344,10 @@ function cityAutoTags(city) {
     const n = Number(p.cuisines_count), t = CUISINE_TIERS.find(x => n >= x[0]);
     out.push({ grp: 'cuisine', emoji: '🍽️', label: t[2] + ' · ' + n + ' cuisines', pts: t[1] });
   }
+  if (p.marathon_finishers != null && p.marathon_finishers !== '' && Number(p.marathon_finishers) > 0) {
+    const n = Number(p.marathon_finishers), t = MARATHON_TIERS.find(x => n >= x[0]);
+    out.push({ grp: 'marathon', emoji: '🏃', label: t[2] + ' marathon · ' + n.toLocaleString('en-US') + ' finishers', pts: t[1] });
+  }
   if (p.gawc_rank && GAWC[p.gawc_rank] != null) out.push({ grp: 'rank', emoji: '🌐', label: 'Global city · GaWC ' + p.gawc_rank, pts: GAWC[p.gawc_rank] });
   return out;
 }
@@ -2373,7 +2381,7 @@ function cityScore(city) {
   const nb = numbeoScore(city.id), econ = dynScore(city.id, ECON_FIELDS);
   const tagsPts = cats.reduce((n, c) => n + c.total, 0) + autoPts;
   const autoGrp = g => auto.filter(a => a.grp === g).reduce((n, a) => n + a.pts, 0);
-  return { cats, auto, autoPts, autoPop: autoGrp('pop'), autoCuisine: autoGrp('cuisine'), autoTour: autoGrp('tour'), autoGawc: autoGrp('rank'), autoOther: autoGrp('tour') + autoGrp('rank'), nb, econ, tagsPts, nbPts: nb.score || 0, econPts: econ.score || 0, total: Math.round(tagsPts + (nb.score || 0) + (econ.score || 0)) };
+  return { cats, auto, autoPts, autoPop: autoGrp('pop'), autoCuisine: autoGrp('cuisine'), autoTour: autoGrp('tour'), autoGawc: autoGrp('rank'), autoMarathon: autoGrp('marathon'), autoOther: autoGrp('tour') + autoGrp('rank') + autoGrp('marathon'), nb, econ, tagsPts, nbPts: nb.score || 0, econPts: econ.score || 0, total: Math.round(tagsPts + (nb.score || 0) + (econ.score || 0)) };
 }
 // Cities that have any tag or any profile number are "ranked"
 function ctRankedIds() {
@@ -2407,6 +2415,7 @@ function ctAutoPanels(city, auto) {
   const tM = p.tourists_millions, tNum = tM != null && tM !== '' ? tourM(tM) : null;
   const tCur = tourTag ? AUTO_TIERS.tour.tiers.findIndex(x => tNum >= x[0]) : -1;
   const grid = (head, items, cur) => `<table class="ct-leg"><thead><tr><th>${head}</th><th>pts</th></tr></thead><tbody>` + items.map((it, i) => `<tr class="${i === cur ? 'cur' : ''}"><td>${it[0]}</td><td>${it[1]}</td></tr>`).join('') + '</tbody></table>';
+  const maTag = auto.find(a => a.grp === 'marathon'), maN = Number(p.marathon_finishers), maCur = maTag ? MARATHON_TIERS.findIndex(x => maN >= x[0]) : -1;
   const gKeys = Object.keys(GAWC), gCur = gawcTag ? gKeys.indexOf(p.gawc_rank) : -1;
   return '<div class="ct-auto-wrap"><div class="ct-auto-row">'
     + panel('👥 Population', pop != null && pop !== '' ? Number(pop).toLocaleString('en-US') + ' <small>inhabitants</small>' : dash,
@@ -2416,6 +2425,9 @@ function ctAutoPanels(city, auto) {
     + panel('🧳 Visitors', tNum != null ? Math.round(tNum * 1e6).toLocaleString('en-US') + ' <small>visitors per year</small>' : dash,
         tourTag ? pill({ ...tourTag, label: tourTag.label.replace('visitors/yr', 'visitors / year') }) : empty(hint),
         grid('Visitors / year', AUTO_TIERS.tour.tiers.map(t => [t[2].replace(' visitors/yr', ''), t[1]]), tCur))
+    + panel('🏃 Largest marathon', maTag ? walkEsc(p.marathon_name || 'Official marathon') + ' <small>· ' + maN.toLocaleString('en-US') + ' finishers</small>' : dash,
+        maTag ? pill({ ...maTag, label: MARATHON_TIERS[maCur][2] + ' · level ' + (MARATHON_TIERS.length - maCur) + '/' + MARATHON_TIERS.length }) : empty(isAdmin() ? 'No official marathon set — ✏️ Edit city profile' : 'No official marathon'),
+        ctLegend(['Finishers', 'Level'], MARATHON_TIERS.map((t, i) => [MARATHON_RANGES[i], (MARATHON_TIERS.length - i) + '. ' + t[2], t[1]]), maCur))
     + panel('🌐 Global city (GaWC)', gawcTag ? p.gawc_rank + ' <small>GaWC class</small>' : dash,
         gawcTag ? pill({ ...gawcTag, label: 'Global city · ' + p.gawc_rank }) : empty(isAdmin() ? 'Not set — ✏️ Edit city profile' : 'Not a ranked global city'),
         grid('GaWC class', gKeys.map(k => [k, GAWC[k]]), gCur))
@@ -2459,7 +2471,7 @@ function cpScoreSection(city) {
   const autoLine = (name, have, pts, max) => have ? `<div class="cm-sc-row"><span class="cm-sc-name">${name}</span><span class="cm-sc-have"></span><div class="cm-sc-bar"><div style="width:${Math.min(100, pts / max * 100)}%"></div></div><span class="cm-sc-pts">${ctFmt(pts)}</span></div>` : '';
   const grpHas = g => s.auto.some(a => a.grp === g);
   const autoRow = autoLine('👥 Population', grpHas('pop'), s.autoPop, 800) + autoLine('🍽️ Cuisines', grpHas('cuisine'), s.autoCuisine, 300)
-    + autoLine('🧳 Visitors', grpHas('tour'), s.autoTour, 750) + autoLine('🌐 Global city (GaWC)', grpHas('rank'), s.autoGawc, 900);
+    + autoLine('🧳 Visitors', grpHas('tour'), s.autoTour, 750) + autoLine('🏃 Largest marathon', grpHas('marathon'), s.autoMarathon, 400) + autoLine('🌐 Global city (GaWC)', grpHas('rank'), s.autoGawc, 900);
   const nbRows = s.nb.parts.length
     ? s.nb.parts.map(x => `<div class="cm-sc-nb"><span>${x.f.l}${x.f.w > 1 ? ' <em>×' + x.f.w + '</em>' : ''}</span><span class="cm-sc-v">${x.v}</span><span class="cm-sc-r">${ctItemRank(city.id, x.f)}</span><span class="cm-sc-p">${ctFmt(x.pts)}</span></div>`).join('')
     : '<div class="cm-ev-empty">No Numbeo numbers yet.</div>';
