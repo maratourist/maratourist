@@ -2282,6 +2282,7 @@ const POP_RANGES = ['10M+', '5M – 10M', '1M – 5M', '250k – 1M', '50k – 2
 const tourM = v => { const n = Number(v); return n >= 1000 ? n / 1e6 : n; };
 const MARATHON_TIERS = [[30000, 400, 'Diamond'], [10000, 250, 'Platinum'], [2000, 150, 'Gold'], [500, 60, 'Silver'], [1, 20, 'Bronze']];
 const MARATHON_RANGES = ['30,000+', '10,000 – 29,999', '2,000 – 9,999', '500 – 1,999', '1 – 499'];
+const ENGLISH_TIERS = [['Native', 100, 'Native speakers'], ['Very high', 80, 'Very high proficiency'], ['High', 60, 'High proficiency'], ['Moderate', 40, 'Moderate proficiency'], ['Low', 20, 'Low proficiency'], ['Very low', 0, 'Very low proficiency']];
 const CUISINE_TIERS = [[50, 300, 'Global table'], [31, 150, 'Very diverse'], [16, 80, 'Diverse'], [6, 30, 'Some variety'], [0, 0, 'Limited']];
 const AUTO_TIERS = {
   tour: { emoji: '🧳', tiers: [[20, 750, '20M+ visitors/yr'], [10, 500, '10M+ visitors/yr'], [5, 300, '5M+ visitors/yr'], [1, 150, '1M+ visitors/yr'], [0.1, 50, '100k+ visitors/yr']] }
@@ -2289,13 +2290,17 @@ const AUTO_TIERS = {
 let cityTagDefs = [], cityTagMap = {}, cityProfileMap = {}, cityPopMap = {}, cityTagsLoaded = false, _nbMax = null;
 const ctFmt = n => Math.round(n).toLocaleString('en-US');
 
+let countryEnglishMap = {};
 async function loadCityTags(force) {
   if (cityTagsLoaded && !force) return;
-  const [d, m, pr] = await Promise.all([
+  const [d, m, pr, ce] = await Promise.all([
     sb.from('city_tag_defs').select('*').order('sort_order').order('label'),
     sb.from('city_tags').select('city_id, tag_id'),
-    sb.from('city_profile').select('*')
+    sb.from('city_profile').select('*'),
+    sb.from('countries').select('id, english_level')
   ]);
+  countryEnglishMap = {};
+  (ce.data || []).forEach(c => { if (c.english_level) countryEnglishMap[c.id] = c.english_level; });
   cityTagDefs = d.data || [];
   cityTagMap = {};
   (m.data || []).forEach(r => { (cityTagMap[r.city_id] = cityTagMap[r.city_id] || new Set()).add(r.tag_id); });
@@ -2349,6 +2354,8 @@ function cityAutoTags(city) {
     const n = Number(p.marathon_finishers), t = MARATHON_TIERS.find(x => n >= x[0]);
     out.push({ grp: 'marathon', emoji: '🏃', label: t[2] + ' marathon · ' + n.toLocaleString('en-US') + ' finishers', pts: t[1] });
   }
+  const enLvl = countryEnglishMap[city.country_id], enI = ENGLISH_TIERS.findIndex(x => x[0] === enLvl);
+  if (enI >= 0) out.push({ grp: 'english', emoji: '🗣️', label: ENGLISH_TIERS[enI][2], pts: ENGLISH_TIERS[enI][1] });
   if (p.gawc_rank && GAWC[p.gawc_rank] != null) out.push({ grp: 'rank', emoji: '🌐', label: 'Global city · GaWC ' + p.gawc_rank, pts: GAWC[p.gawc_rank] });
   return out;
 }
@@ -2382,7 +2389,7 @@ function cityScore(city) {
   const nb = numbeoScore(city.id), econ = dynScore(city.id, ECON_FIELDS);
   const tagsPts = cats.reduce((n, c) => n + c.total, 0) + autoPts;
   const autoGrp = g => auto.filter(a => a.grp === g).reduce((n, a) => n + a.pts, 0);
-  return { cats, auto, autoPts, autoPop: autoGrp('pop'), autoCuisine: autoGrp('cuisine'), autoTour: autoGrp('tour'), autoGawc: autoGrp('rank'), autoMarathon: autoGrp('marathon'), autoOther: autoGrp('tour') + autoGrp('rank') + autoGrp('marathon'), nb, econ, tagsPts, nbPts: nb.score || 0, econPts: econ.score || 0, total: Math.round(tagsPts + (nb.score || 0) + (econ.score || 0)) };
+  return { cats, auto, autoPts, autoPop: autoGrp('pop'), autoCuisine: autoGrp('cuisine'), autoTour: autoGrp('tour'), autoGawc: autoGrp('rank'), autoMarathon: autoGrp('marathon'), autoEnglish: autoGrp('english'), autoOther: autoGrp('tour') + autoGrp('rank') + autoGrp('marathon') + autoGrp('english'), nb, econ, tagsPts, nbPts: nb.score || 0, econPts: econ.score || 0, total: Math.round(tagsPts + (nb.score || 0) + (econ.score || 0)) };
 }
 // Cities that have any tag or any profile number are "ranked"
 function ctRankedIds() {
@@ -2417,6 +2424,7 @@ function ctAutoPanels(city, auto) {
   const tCur = tourTag ? AUTO_TIERS.tour.tiers.findIndex(x => tNum >= x[0]) : -1;
   const grid = (head, items, cur) => `<table class="ct-leg"><thead><tr><th>${head}</th><th>pts</th></tr></thead><tbody>` + items.map((it, i) => `<tr class="${i === cur ? 'cur' : ''}"><td>${it[0]}</td><td>${it[1]}</td></tr>`).join('') + '</tbody></table>';
   const maTag = auto.find(a => a.grp === 'marathon'), maN = Number(p.marathon_finishers), maCur = maTag ? MARATHON_TIERS.findIndex(x => maN >= x[0]) : -1;
+  const enTag = auto.find(a => a.grp === 'english'), enI = enTag ? ENGLISH_TIERS.findIndex(x => x[0] === countryEnglishMap[city.country_id]) : -1;
   const gKeys = Object.keys(GAWC), gCur = gawcTag ? gKeys.indexOf(p.gawc_rank) : -1;
   return '<div class="ct-auto-wrap"><div class="ct-auto-row">'
     + panel('👥 Population', pop != null && pop !== '' ? Number(pop).toLocaleString('en-US') + ' <small>inhabitants</small>' : dash,
@@ -2429,6 +2437,9 @@ function ctAutoPanels(city, auto) {
     + panel('🏃 Largest marathon', maTag ? walkEsc(p.marathon_name || 'Official marathon') + ' <small>· ' + maN.toLocaleString('en-US') + ' finishers</small>' : dash,
         maTag ? pill({ ...maTag, label: MARATHON_TIERS[maCur][2] + ' · level ' + (MARATHON_TIERS.length - maCur) + '/' + MARATHON_TIERS.length }) : empty(isAdmin() ? 'No official marathon set — ✏️ Edit city profile' : 'No official marathon'),
         ctLegend(['Finishers', 'Level'], MARATHON_TIERS.map((t, i) => [MARATHON_RANGES[i], (MARATHON_TIERS.length - i) + '. ' + t[2], t[1]]), maCur))
+    + panel('🗣️ English level', enTag ? enTag.label.replace(' proficiency', '').replace(' speakers', ' speakers') + '' : dash,
+        enTag ? pill({ ...enTag, label: 'Level ' + (ENGLISH_TIERS.length - enI) + '/' + ENGLISH_TIERS.length + ' · ' + ENGLISH_TIERS[enI][0] }) : empty(isAdmin() ? 'Not set — set the English level on the country (✏️ in Countries)' : 'Not available yet'),
+        grid('English level (country)', ENGLISH_TIERS.map(t => [t[2], t[1]]), enI))
     + panel('🌐 Global city (GaWC)', gawcTag ? p.gawc_rank + ' <small>GaWC class</small>' : dash,
         gawcTag ? pill({ ...gawcTag, label: 'Global city · ' + p.gawc_rank }) : empty(isAdmin() ? 'Not set — ✏️ Edit city profile' : 'Not a ranked global city'),
         grid('GaWC class', gKeys.map(k => [k, GAWC[k]]), gCur))
@@ -2472,7 +2483,7 @@ function cpScoreSection(city) {
   const autoLine = (name, have, pts, max) => have ? `<div class="cm-sc-row"><span class="cm-sc-name">${name}</span><span class="cm-sc-have"></span><div class="cm-sc-bar"><div style="width:${Math.min(100, pts / max * 100)}%"></div></div><span class="cm-sc-pts">${ctFmt(pts)}</span></div>` : '';
   const grpHas = g => s.auto.some(a => a.grp === g);
   const autoRow = autoLine('👥 Population', grpHas('pop'), s.autoPop, 800) + autoLine('🍽️ Cuisines', grpHas('cuisine'), s.autoCuisine, 300)
-    + autoLine('🧳 Visitors', grpHas('tour'), s.autoTour, 750) + autoLine('🏃 Largest marathon', grpHas('marathon'), s.autoMarathon, 400) + autoLine('🌐 Global city (GaWC)', grpHas('rank'), s.autoGawc, 900);
+    + autoLine('🧳 Visitors', grpHas('tour'), s.autoTour, 750) + autoLine('🏃 Largest marathon', grpHas('marathon'), s.autoMarathon, 400) + autoLine('🗣️ English level', grpHas('english'), s.autoEnglish, 100) + autoLine('🌐 Global city (GaWC)', grpHas('rank'), s.autoGawc, 900);
   const nbRows = s.nb.parts.length
     ? s.nb.parts.map(x => `<div class="cm-sc-nb"><span>${x.f.l}${x.f.w > 1 ? ' <em>×' + x.f.w + '</em>' : ''}</span><span class="cm-sc-v">${x.v}</span><span class="cm-sc-r">${ctItemRank(city.id, x.f)}</span><span class="cm-sc-p">${ctFmt(x.pts)}</span></div>`).join('')
     : '<div class="cm-ev-empty">No Numbeo numbers yet.</div>';
@@ -5175,15 +5186,17 @@ function openCountryEconomy(id) {
     <div class="modal-body"><div id="ce-err"></div>
       <div class="form-group"><label class="form-label">GDP <span class="optional">(US$ billion — e.g. 1700 for 1.7 trillion)</span></label><input class="form-input" id="ce-gdp" type="number" step="any" value="${c.gdp_billion_usd ?? ''}"></div>
       <div class="form-group"><label class="form-label">GDP per capita <span class="optional">(US$)</span></label><input class="form-input" id="ce-pc" type="number" step="any" value="${c.gdp_per_capita_usd ?? ''}"></div>
-      <div class="form-group"><label class="form-label">Year of the data <span class="optional">(optional)</span></label><input class="form-input" id="ce-year" type="number" value="${c.gdp_year ?? ''}"></div></div>
+      <div class="form-group"><label class="form-label">Year of the data <span class="optional">(optional)</span></label><input class="form-input" id="ce-year" type="number" value="${c.gdp_year ?? ''}"></div>
+      <div class="form-group"><label class="form-label">English level <span class="optional">(EF English Proficiency Index band — cities inherit it and get points)</span></label><select class="form-input" id="ce-en"><option value="">— not set —</option>${ENGLISH_TIERS.map(t => `<option value="${t[0]}" ${c.english_level === t[0] ? 'selected' : ''}>${t[0]} — ${t[2]} (${t[1]} pts)</option>`).join('')}</select></div></div>
     <div class="modal-footer"><button class="btn-cancel" onclick="closeModal()">Cancel</button><button class="btn-primary" onclick="saveCountryEconomy(${id})">Save</button></div>`);
 }
 async function saveCountryEconomy(id) {
   const n = k => { const v = document.getElementById(k).value; return v === '' ? null : Number(v); };
-  const row = { gdp_billion_usd: n('ce-gdp'), gdp_per_capita_usd: n('ce-pc'), gdp_year: n('ce-year') };
+  const row = { gdp_billion_usd: n('ce-gdp'), gdp_per_capita_usd: n('ce-pc'), gdp_year: n('ce-year'), english_level: document.getElementById('ce-en').value || null };
   const { error } = await sb.from('countries').update(row).eq('id', id);
-  if (error) { document.getElementById('ce-err').innerHTML = `<div class="form-error">${walkEsc(error.message)}${/gdp_/.test(error.message) ? ' — run countries_gdp.sql in the Supabase SQL Editor first.' : ''}</div>`; return; }
+  if (error) { document.getElementById('ce-err').innerHTML = `<div class="form-error">${walkEsc(error.message)}${/gdp_|english_level/.test(error.message) ? ' — run countries_gdp.sql and english_level.sql in the Supabase SQL Editor first.' : ''}</div>`; return; }
   Object.assign((countriesCache || []).find(x => x.id === id) || {}, row);
+  if (row.english_level) countryEnglishMap[id] = row.english_level; else delete countryEnglishMap[id];
   closeModal(); applyCountryFilters();
 }
 // World Bank open data (no key): fills only the countries that still have no GDP
